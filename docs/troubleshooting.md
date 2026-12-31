@@ -7,6 +7,7 @@ Find what you see or hear, and start with the first fix. Still stuck?
 - [Connecting](#connecting)
 - [How it sounds](#how-it-sounds)
 - [Timing](#timing)
+- [Keyboard and screen readers](#keyboard-and-screen-readers)
 - [What each message means](#what-each-message-means)
 - [Start fresh](#start-fresh)
 
@@ -91,6 +92,23 @@ but not for devices added later.
 ### One person hears it before the other
 
 Press **Sync** on the row that's early, and move the slider until they match. Splitcast remembers it for that device.
+
+## Keyboard and screen readers
+
+Everything works without a mouse.
+
+| Key | What it does |
+|---|---|
+| Tab, Shift + Tab | Move between controls |
+| Enter or Space | Press a button, or flick a switch |
+| Arrow keys | Move a slider a little |
+| Page Up, Page Down | Move a slider by 10 |
+| Home, End | Slider all the way down or up |
+| Esc | Leave Settings, or minimise |
+
+From version 0.5.0, Splitcast says each control and what is happening through your screen reader. It needs Windows 10
+version 1709 or later. We have checked what it sends, but not yet with people who rely on it every day, so
+[please tell us](https://github.com/23f3003492/splitcast/issues/new/choose) what could be better.
 
 ## What each message means
 

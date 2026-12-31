@@ -49,6 +49,8 @@ Splitcast plays to both. Or all eight.
 
 🔒 &nbsp;**Private.** Free, no account, works offline.
 
+⌨️ &nbsp;**For everyone.** Works by keyboard and speaks to screen readers.
+
 <br clear="right">
 
 ## Start in three steps
