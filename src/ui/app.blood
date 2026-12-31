@@ -275,9 +275,14 @@ priv fn reveal(mut win: Win) needs { splitcast.sys.User, splitcast.sys.Threads }
     pace(mut win)
 }
 
-/// Closing the window quits, unless people are listening.
+/// Closing the window always stops everything. Nothing keeps playing behind someone's back.
 priv fn leave(mut win: Win) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.User, splitcast.sys.Threads } {
-    if win.app.sharing { hide(mut win) } else { quit(mut win) }
+    quit(mut win)
+}
+
+/// The minimise button: into the tray while people are listening, to the taskbar otherwise.
+priv fn tuck(mut win: Win) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.User, splitcast.sys.Threads } {
+    if win.app.sharing { hide(mut win) } else { let _ = splitcast.sys.User.show(win.h, 6) }
 }
 
 /// Hiding the window keeps the sound going; the tray icon brings it back.
@@ -290,7 +295,7 @@ priv fn hide(mut win: Win) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys
     pace(mut win)
 }
 
-/// Wakes only as often as something can change: every frame during an animation, every three
+/// Wakes only as often as something can change: every frame during an animation, every one to three
 /// seconds to notice the output being switched, and never while hidden and idle. The level
 /// display needs no timer; the audio thread sends readings while the window can be seen.
 priv fn pace(mut win: Win) needs { splitcast.sys.User, splitcast.sys.Threads } {
@@ -300,7 +305,7 @@ priv fn pace(mut win: Win) needs { splitcast.sys.User, splitcast.sys.Threads } {
         if win.app.rows[i].slide != if win.app.rows[i].on { 1.0f32 } else { 0.0 } { moving = true }
         if win.app.rows[i].open != sync_goal(win, i) { moving = true }
     }
-    let ms: u32 = if open && moving { 15 } else if open || win.app.sharing { 3_000 } else { 0 }
+    let ms: u32 = if open && moving { 15 } else if win.app.sharing { 1_000 } else if open { 3_000 } else { 0 }
     if ms != win.timer {
         win.timer = ms
         if ms == 0 { let _ = splitcast.sys.User.kill_timer(win.h, 1) } else { let _ = splitcast.sys.User.set_timer(win.h, 1, ms, 0) }
@@ -371,6 +376,7 @@ priv fn devices(mut win: Win, text: str) needs { splitcast.sys.Threads } {
     // A slider in the hand outranks what Windows last said.
     let level = if win.screen.held == .HostVolume { win.app.host_level } else { std.num.parse_u64(head[1]) ?? 0 }
     win.app.found(list, head[0], level, head[2] == "true")
+    win.app.feeds(head[3..head.len()])
     if win.app.sharing && moved { ask(win, splitcast.sys.C_SOURCE, 0, 0) }
 }
 
@@ -415,7 +421,7 @@ priv fn press(mut win: Win, spot: splitcast.view.Spot) needs { std.Unsafe, split
             pace(mut win)
         }
         .Add => splitcast.sys.open_uri("ms-settings:bluetooth")
-        .Hide => { let _ = splitcast.sys.User.show(win.h, 6) }
+        .Hide => tuck(mut win)
         .Close => leave(mut win)
         _ => {}
     }
@@ -476,7 +482,7 @@ priv fn key(mut win: Win, code: u64) needs { std.Unsafe, splitcast.sys.Heap, spl
             let f = win.screen.focus
             press(mut win, f)
         }
-        27 => leave(mut win)
+        27 => tuck(mut win)
         37 | 39 => {
             win.screen.keys = true
             let f = win.screen.focus

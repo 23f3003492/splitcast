@@ -73,7 +73,7 @@ Splitcast plays through Windows itself, so it doesn't care about the brand or ho
 | 🔊 Bluetooth and USB speakers | Start switched off, to avoid surprises. |
 | 📺 HDMI and DisplayPort TVs and monitors | Start switched off. |
 | 📞 Older mono Bluetooth headsets | Phone-call sound quality, which is all they offer. |
-| 🎛️ Virtual devices | May echo if they replay into your speakers. |
+| 🎛️ Audio enhancers and virtual devices | Splitcast skips devices an enhancer already plays to. |
 
 So far we've tested Bluetooth earbuds and built-in speakers ourselves. The rest use the same Windows audio
 path, and **[your report](https://github.com/23f3003492/splitcast/issues/new?template=device.yml) helps
@@ -125,8 +125,22 @@ of the Windows output, but not for devices added afterwards.
 <details>
 <summary><b>I hear an echo between two speakers.</b></summary><br>
 
-Press **Sync** on the one you hear first, and hold it back until they match. If you use an audio enhancer
-such as FxSound, turn it off: it adds a delay of its own.
+Press **Sync** on the one you hear first, and hold it back until they match. An audio enhancer such as FxSound
+adds a delay of its own, so turn it off for the tightest match.
+</details>
+
+<details>
+<summary><b>My Bluetooth headphones suddenly sound quiet, muffled or noisy.</b></summary><br>
+
+Something is probably using their microphone. Bluetooth headphones drop to phone-call quality whenever an app
+does, with or without Splitcast. In **Windows Settings → System → Sound → Input**, choose your PC's own
+microphone instead.
+</details>
+
+<details>
+<summary><b>What happens when I close the window?</b></summary><br>
+
+Splitcast stops and quits. To keep sharing without the window, use the minimise button: it goes to the tray.
 </details>
 
 <details>

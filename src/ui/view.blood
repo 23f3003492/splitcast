@@ -124,6 +124,7 @@ pub fn host_name(a: splitcast.model.App) -> str { if a.host_kind.worn() { a.host
 
 /// The line under a device's name: what it is, or what is happening to it.
 pub fn status(a: splitcast.model.App, r: splitcast.model.Row) -> str {
+    if r.fed { return "Already hears this PC" }
     if r.away { return "Disconnected. Waiting for it..." }
     if r.tries > 0 && r.link != .Live { return "In use elsewhere? Still trying..." }
     match r.link {
@@ -153,7 +154,7 @@ priv fn count(n: u64) -> str { if n == 1 { "1 device" } else { "$n devices" } }
 /// The name of the one device that `want` picks out, or how many there are.
 priv fn who(a: splitcast.model.App, n: u64) -> str {
     if n == 1 {
-        for i in 0..a.rows.len() { if a.shown(i) && a.rows[i].on { return friendly(a, i) } }
+        for i in 0..a.rows.len() { if a.wanted(i) { return friendly(a, i) } }
     }
     count(n)
 }
@@ -219,7 +220,7 @@ pub fn draw_flow(a: splitcast.model.App, s: Screen, p: splitcast.paint.Painter, 
 priv fn flow(a: splitcast.model.App, s: Screen, p: splitcast.paint.Painter, t: splitcast.paint.Theme) needs { std.Unsafe, splitcast.sys.Com } {
     let ends: Vec<u64> = []
     for first in [true, false] {
-        for i in 0..a.rows.len() { if ends.len() < 4 && a.shown(i) && a.rows[i].on && a.rows[i].kind.worn() == first { ends.push(i) } }
+        for i in 0..a.rows.len() { if ends.len() < 4 && a.wanted(i) && a.rows[i].kind.worn() == first { ends.push(i) } }
     }
     let n = std.num.max(ends.len(), 1)
     let size: f32 = if n == 1 { 48.0 } else if n == 2 { 40.0 } else if n == 3 { 28.0 } else { 22.0 }

@@ -38,6 +38,7 @@ priv fn run(window: u64) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.C
     let seen = ""
     // The device we last muted, so it is never left silent if Windows moves to another.
     let hushed = ""
+    let list: Vec<splitcast.devices.Device> = []
     while splitcast.sys.User.get_message(m, 0, 0, 0) > 0 {
         let id = splitcast.sys.r32(m + 8)
         let w = splitcast.sys.r64(m + 16)
@@ -46,10 +47,13 @@ priv fn run(window: u64) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.C
             splitcast.sys.C_SCAN | splitcast.sys.C_PEEK => {
                 let host = f.default_id()
                 let (level, muted) = f.volume(host)
-                let head = "$host\t${std.f32.round(level * 100.0).to_u64()}\t$muted\n"
+                let head = "$host\t${std.f32.round(level * 100.0).to_u64()}\t$muted"
+                if id == splitcast.sys.C_SCAN { list = f.list() }
+                for d in f.already_fed(list, host) { head.push("\t$d") }
+                head.push("\n")
                 if id == splitcast.sys.C_SCAN || head != seen {
                     seen = head.clone()
-                    for d in f.list() { head.push(d.line()) }
+                    for d in list { head.push(d.line()) }
                     let _ = splitcast.sys.User.post(window, splitcast.sys.W_DEVICES, 0, splitcast.sys.pack(head))
                 }
             }

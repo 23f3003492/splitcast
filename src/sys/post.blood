@@ -51,6 +51,7 @@ pub const STREAM: u64 = 56
 pub shareable extern service Threads {
     fn create(sec: u64, stack: u64, f: std.ffi.CFn<fn(u64) -> u32>, arg: u64, flags: u32, mut id: u32) -> u64 = "CreateThread"
     fn me() -> u32 = "GetCurrentThreadId"
+    fn process() -> u32 = "GetCurrentProcessId"
     fn tell(id: u32, m: u32, w: u64, l: u64) -> i32 = "PostThreadMessageW"
     fn peek(msg: u64, h: u64, lo: u32, hi: u32, remove: u32) -> i32 = "PeekMessageW"
 }

@@ -19,6 +19,8 @@ pub struct Row {
     pub present: bool
     /// Dropped out while sharing; kept on show until it returns or sharing stops.
     pub away: bool = false
+    /// Already gets this PC's sound through an audio enhancer, so sharing would double it.
+    pub fed: bool = false
     /// Failed attempts to connect since the last success.
     pub tries: u64 = 0
     pub on: bool
@@ -66,6 +68,9 @@ pub fn App.new() -> App {
 /// Rows worth showing: connected or expected back, and not the device Windows already plays through.
 pub fn App.shown(a: App, i: u64) -> bool { (a.rows[i].present || a.rows[i].away) && a.rows[i].id != a.host }
 
+/// Whether this device should be shared to: picked, and not already hearing it.
+pub fn App.wanted(a: App, i: u64) -> bool { a.shown(i) && a.rows[i].on && !a.rows[i].fed }
+
 pub fn App.has_headphones(a: App) -> bool {
     for i in 0..a.rows.len() { if a.shown(i) && a.rows[i].kind.worn() { return true } }
     false
@@ -73,7 +78,7 @@ pub fn App.has_headphones(a: App) -> bool {
 
 pub fn App.picked(a: App) -> u64 {
     let n: u64 = 0
-    for i in 0..a.rows.len() { if a.shown(i) && a.rows[i].on { n += 1 } }
+    for i in 0..a.rows.len() { if a.wanted(i) { n += 1 } }
     n
 }
 
@@ -133,7 +138,7 @@ pub fn App.settle(mut a: App) -> Vec<Ask> {
     let used: [bool; 9] = [true, false, false, false, false, false, false, false, false]
     for r in a.rows { if r.slot > 0 { used[r.slot] = true } }
     for i in 0..a.rows.len() {
-        let want = a.sharing && a.rows[i].present && a.shown(i) && a.rows[i].on
+        let want = a.sharing && a.rows[i].present && a.wanted(i)
         if !want && a.rows[i].slot > 0 {
             asks.push(.Close { slot: a.rows[i].slot })
             used[a.rows[i].slot] = false
@@ -146,7 +151,7 @@ pub fn App.settle(mut a: App) -> Vec<Ask> {
         }
     }
     for i in 0..a.rows.len() {
-        let want = a.sharing && a.rows[i].present && a.shown(i) && a.rows[i].on
+        let want = a.sharing && a.rows[i].present && a.wanted(i)
         if !want || a.rows[i].link != .Idle { continue }
         let free: u64 = 0
         for s in 1..9u64 { if free == 0 && !used[s] { free = s } }
@@ -162,6 +167,14 @@ pub fn App.settle(mut a: App) -> Vec<Ask> {
         asks.push(.Open { token: a.rows[i].token, id: a.rows[i].id.clone(), volume: a.rows[i].volume, delay: a.rows[i].delay })
     }
     asks
+}
+
+/// Notes which devices already get the sound another way.
+pub fn App.feeds(mut a: App, ids: [str]) {
+    for r in mut a.rows {
+        r.fed = false
+        for id in ids { if r.id == id { r.fed = true } }
+    }
 }
 
 pub fn App.opened(mut a: App, token: u64, ok: bool) {
@@ -192,7 +205,7 @@ pub fn App.lost(mut a: App, token: u64) {
 /// Whether someone who should be listening is not, and so is worth another look.
 pub fn App.missing(a: App) -> bool {
     if !a.sharing { return false }
-    for i in 0..a.rows.len() { if a.shown(i) && a.rows[i].on && !(a.rows[i].link is .Live | .Opening) { return true } }
+    for i in 0..a.rows.len() { if a.wanted(i) && !(a.rows[i].link is .Live | .Opening) { return true } }
     false
 }
 

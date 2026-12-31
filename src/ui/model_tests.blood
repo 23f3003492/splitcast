@@ -130,3 +130,17 @@ test "every way of attaching a device is recognised" {
     assert splitcast.devices.kind_of("HDAUDIO", 9, "NVIDIA High Definition Audio") == .Hdmi
     assert splitcast.devices.kind_of("ROOT", 1, "FxSound Audio Enhancer") == .Virtual
 }
+
+test "headphones an enhancer already plays to are never fed twice" {
+    let a = party()
+    a.sharing = true
+    let _ = a.settle()
+    a.opened(a.rows[1].token, true)
+    a.opened(a.rows[2].token, true)
+    a.feeds(["buds"])
+    let asks = a.settle()
+    assert asks.len() == 1 && a.rows[1].slot == 0 && a.rows[2].link == .Live
+    assert a.picked() == 1 && !a.missing()
+    a.feeds([])
+    assert a.settle().len() == 1 && a.rows[1].link == .Opening
+}

@@ -139,6 +139,54 @@ pub fn Finder.list(f: Finder) -> Vec<Device> needs { std.Unsafe, splitcast.sys.C
     found
 }
 
+/// The other programs playing to a device right now, by process id.
+priv fn Finder.players(f: Finder, id: str) -> Vec<u32> needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.Threads } {
+    let found: Vec<u32> = []
+    let dev = device(f, id)
+    if dev == 0 { return found }
+    let manager = splitcast.sys.guid(f.m + 256, "77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F")
+    let hr = splitcast.sys.Com.call4(splitcast.sys.slot(dev, 3), dev, manager, 23, 0, f.m + 280)
+    splitcast.sys.release(dev)
+    if hr < 0 { return found }
+    let sessions = splitcast.sys.r64(f.m + 280)
+    if splitcast.sys.Com.call1(splitcast.sys.slot(sessions, 5), sessions, f.m + 280) >= 0 {
+        let list = splitcast.sys.r64(f.m + 280)
+        let detail = splitcast.sys.guid(f.m + 256, "BFB7FF88-7239-4FC9-8FA2-07C950BE9C6D")
+        let _ = splitcast.sys.Com.call1(splitcast.sys.slot(list, 3), list, f.m + 288)
+        for i in 0..splitcast.sys.r32(f.m + 288).to_u64() {
+            if splitcast.sys.Com.call2(splitcast.sys.slot(list, 4), list, i, f.m + 280) < 0 { continue }
+            let plain = splitcast.sys.r64(f.m + 280)
+            if splitcast.sys.Com.call2(splitcast.sys.slot(plain, 0), plain, detail, f.m + 280) >= 0 {
+                let s = splitcast.sys.r64(f.m + 280)
+                let _ = splitcast.sys.Com.call1(splitcast.sys.slot(s, 3), s, f.m + 288)
+                let _ = splitcast.sys.Com.call1(splitcast.sys.slot(s, 14), s, f.m + 292)
+                let who = splitcast.sys.r32(f.m + 292)
+                if splitcast.sys.r32(f.m + 288) == 1 && who != 0 && who != splitcast.sys.Threads.process() { found.push(who) }
+                splitcast.sys.release(s)
+            }
+            splitcast.sys.release(plain)
+        }
+        splitcast.sys.release(list)
+    }
+    splitcast.sys.release(sessions)
+    found
+}
+
+/// The devices that already get this PC's sound another way. An audio enhancer is the Windows
+/// output but replays into real headphones; sharing to those as well would double the sound.
+pub fn Finder.already_fed(f: Finder, list: Vec<Device>, host: str) -> Vec<str> needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.Threads } {
+    let fed: Vec<str> = []
+    let through = false
+    for d in list { if d.id == host && d.kind == .Virtual { through = true } }
+    if !through { return fed }
+    let enhancers = f.players(host)
+    for d in list {
+        if d.id == host { continue }
+        for p in f.players(d.id) { if enhancers.contains(p) && !fed.contains(d.id) { fed.push(d.id.clone()) } }
+    }
+    fed
+}
+
 /// The device Windows is playing through, or "".
 pub fn Finder.default_id(f: Finder) -> str needs { std.Unsafe, splitcast.sys.Com, splitcast.sys.Ole } {
     if splitcast.sys.Com.call3(splitcast.sys.slot(f.en, 4), f.en, 0, 1, f.m + 152) < 0 { return "" }

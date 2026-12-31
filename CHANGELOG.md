@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1
+
+- **Fixed noisy, doubled sound with audio enhancers.** If an app such as FxSound already plays into your
+  headphones, Splitcast now leaves them alone instead of playing a second copy on top.
+- **Closing the window now really closes Splitcast.** It used to keep playing from the tray. The minimise
+  button still sends it there while you are sharing.
+
 ## 0.2.0
 
 **New look**
