@@ -74,6 +74,19 @@ pub fn Screen.along(s: Screen, spot: Spot, x: f32) -> f32 {
     0.0
 }
 
+/// Where a slider at `now` goes for a key, 0 to 100, as sliders elsewhere in Windows do.
+pub fn step(key: u64, now: u64) -> u64 {
+    let (up, by): (bool, u64) = match key {
+        33 => (true, 10)
+        34 => (false, 10)
+        35 => (true, 100)
+        36 => (false, 100)
+        38 | 39 => (true, 2)
+        _ => (false, 2)
+    }
+    if up { std.num.min(now + by, 100) } else if now > by { now - by } else { 0 }
+}
+
 pub fn Screen.furthest(s: Screen) -> f32 { std.f32.max(s.content - (s.height - FOOT - LIST), 0.0) }
 
 /// Scrolls just enough to bring the focused control into view, for people using the keyboard.

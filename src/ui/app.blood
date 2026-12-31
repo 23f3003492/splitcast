@@ -265,7 +265,7 @@ priv fn handle(mut win: Win) -> bool needs { std.Unsafe, splitcast.sys.Heap, spl
             win.screen.scroll = std.f32.clamp(win.screen.scroll - notches * 48.0, 0.0, win.screen.furthest())
             redraw(win)
         }
-        0x0100 => key(mut win, wp)
+        0x0100 => key(mut win, wp, (lp >> 30) & 1 != 0)
         _ => { return false }
     }
     true
@@ -515,7 +515,8 @@ priv fn adjust(mut win: Win, spot: splitcast.view.Spot, at: u64) needs { splitca
     redraw(win)
 }
 
-priv fn key(mut win: Win, code: u64) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.Kernel, splitcast.sys.User, splitcast.sys.Threads, splitcast.sys.Files } {
+/// `again` is a key repeating because it is held down.
+priv fn key(mut win: Win, code: u64, again: bool) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.Kernel, splitcast.sys.User, splitcast.sys.Threads, splitcast.sys.Files } {
     let spots = win.screen.areas.len()
     match code {
         9 => {
@@ -527,11 +528,13 @@ priv fn key(mut win: Win, code: u64) needs { std.Unsafe, splitcast.sys.Heap, spl
             win.screen.follow()
         }
         13 | 32 => {
+            // Holding the key must not flick a switch back and forth.
+            if again { return }
             let f = win.screen.focus
             press(mut win, f)
         }
         27 => if win.screen.panel { win.screen.panel = false } else { tuck(mut win) }
-        37 | 39 => {
+        _ if code >= 33 && code <= 40 => {
             win.screen.keys = true
             let f = win.screen.focus
             let now: u64 = match f {
@@ -540,7 +543,7 @@ priv fn key(mut win: Win, code: u64) needs { std.Unsafe, splitcast.sys.Heap, spl
                 .Delay(i) => win.app.rows[i].delay * 100 / splitcast.model.MAX_DELAY
                 _ => { return }
             }
-            adjust(mut win, f, if code == 39 { std.num.min(now + 2, 100) } else if now >= 2 { now - 2 } else { 0 })
+            adjust(mut win, f, splitcast.view.step(code, now))
             save(win)
         }
         _ => {}

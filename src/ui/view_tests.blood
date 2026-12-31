@@ -1,0 +1,10 @@
+namespace splitcast.view
+
+test "slider keys do what they do everywhere else" {
+    let (page_up, page_down, end, home, left, up, right, down) = (33u64, 34u64, 35u64, 36u64, 37u64, 38u64, 39u64, 40u64)
+    assert step(right, 50) == 52 && step(up, 50) == 52
+    assert step(left, 50) == 48 && step(down, 50) == 48
+    assert step(page_up, 50) == 60 && step(page_down, 50) == 40
+    assert step(end, 50) == 100 && step(home, 50) == 0
+    assert step(right, 99) == 100 && step(left, 1) == 0 && step(page_down, 4) == 0
+}
