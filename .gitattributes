@@ -1,3 +1,6 @@
 * text=auto eol=lf
 *.png binary
 *.ico binary
+# Helper scripts, not the app: keep them out of the language bar.
+*.ps1 linguist-detectable=false
+*.py linguist-detectable=false

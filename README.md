@@ -85,7 +85,7 @@ Needs 64-bit Windows 10 or 11. The glass effect needs Windows 11.
 
 | | **Splitcast** | Windows 11 Shared Audio | WaveSync 1.1.1 | Voicemeeter |
 |---|:---:|:---:|:---:|:---:|
-| Download | **121 KB** | Built in | 51 MB | 44 MB |
+| Download | **122 KB** | Built in | 51 MB | 44 MB |
 | Ordinary Bluetooth headphones | ✅ | ❌ needs [LE Audio][le] | ✅ | ✅ |
 | Devices at once | **8** | [2][le] | Not stated | [3 in Banana][banana] |
 | Corrects clock drift | ✅ | Not stated | ❌ | Not checked |
