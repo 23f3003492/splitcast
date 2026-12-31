@@ -205,3 +205,12 @@ test "one person dropping out leaves everyone else alone" {
     assert a.settle().len() == 0
     assert a.rows[2].link == .Live && a.rows[2].slot == slot && a.rows[2].token == token
 }
+
+test "a damaged settings file is read as far as it makes sense" {
+    let a = App.new()
+    a.load("splitcast 1\nset\ttheme\t99\nset\teager\tmaybe\nnonsense\nbuds\ttrue\t900\t9000\tBuds\ncans\tfalse\tloud\tlate\tCans\n")
+    assert a.prefs.theme == 2 && !a.prefs.eager
+    assert a.rows.len() == 2
+    assert a.rows[0].volume == 100 && a.rows[0].delay == MAX_DELAY
+    assert a.rows[1].volume == 100 && a.rows[1].delay == 0 && !a.rows[1].on
+}
