@@ -3,6 +3,10 @@ namespace splitcast.sys
 
 pub shareable extern service User {
     fn module(name: u64) -> u64 = "GetModuleHandleW"
+    fn keep(h: u64, index: i32, value: u64) -> u64 = "SetWindowLongPtrW"
+    fn kept(h: u64, index: i32) -> u64 = "GetWindowLongPtrW"
+    fn library(name: u64, file: u64, flags: u32) -> u64 = "LoadLibraryExW"
+    fn find_call(library: u64, name: u64) -> u64 = "GetProcAddress"
     fn create_mutex(attr: u64, own: i32, name: u64) -> u64 = "CreateMutexW"
     fn last_error() -> u32 = "GetLastError"
     fn register_class(wc: u64) -> u16 = "RegisterClassExW"
@@ -83,7 +87,7 @@ pub fn low(v: u64) -> i32 {
 /// posted message so all state stays in the main loop, and the rest get the default behaviour.
 @c_fn("splitcast_window")
 pub fn splitcast_window(h: u64, m: u32, w: u64, l: u64) -> u64 {
-    provide { std.Unsafe, User } {
+    provide { std.Unsafe, Heap, Com, User, Speech } {
         match m {
             0x0010 => { let _ = User.post(h, MSG_CLOSE, 0, 0); 0 }
             0x0002 => { User.post_quit(0); 0 }
@@ -93,6 +97,8 @@ pub fn splitcast_window(h: u64, m: u32, w: u64, l: u64) -> u64 {
                 0
             }
             0x0014 => 1
+            // WM_GETOBJECT from a screen reader (UiaRootObjectId).
+            0x003D if l & 0xFFFF_FFFF == 0xFFFF_FFE7 => introduce(h, w, l)
             0x0232 => { let _ = User.post(h, MSG_MOVED, 0, 0); 0 }
             // No system frame: the whole window is ours to draw, Windows keeps the shadow and corners.
             0x0083 if w != 0 => 0

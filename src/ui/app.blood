@@ -19,6 +19,8 @@ priv struct Win {
     tray_reborn: u32
     /// Sharing should begin once devices are known.
     eager: bool
+    /// The heading last spoken, so it is said once each time it changes.
+    told: str
 }
 
 priv const CLASS: str = "SplitcastWindow"
@@ -67,7 +69,7 @@ pub fn run(quietly: bool) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.
     let win = Win {
         h: hwnd, m, icon, control: 0, app, screen: splitcast.view.Screen.new(), painter: splitcast.paint.Painter.new()
         theme: splitcast.paint.Theme.pick(true), settings, timer: 0, watched: false, told_tray: false
-        tray_reborn: splitcast.sys.User.register_message(reborn), eager: false
+        tray_reborn: splitcast.sys.User.register_message(reborn), eager: false, told: ""
     }
     win.screen.height = tall
     win.eager = win.app.prefs.eager
@@ -405,14 +407,20 @@ priv fn devices(mut win: Win, text: str) needs { splitcast.sys.Threads } {
 }
 
 /// Catches everything up after the control or audio thread reported something.
-priv fn news(mut win: Win) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.User, splitcast.sys.Threads } {
+priv fn news(mut win: Win) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.User, splitcast.sys.Threads } {
     send(mut win)
+    // Keyboard users may not be able to see the heading change, so say it.
+    let line = "${splitcast.view.heading(win.app)}\n${splitcast.view.subheading(win.app, false)}"
+    if line != win.told {
+        if win.screen.keys { splitcast.sys.say(win.h, line) }
+        win.told = line
+    }
     tray(win, 1, "")
     redraw(win)
     pace(mut win)
 }
 
-priv fn toggle_sharing(mut win: Win) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.User, splitcast.sys.Threads } {
+priv fn toggle_sharing(mut win: Win) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.User, splitcast.sys.Threads } {
     if !win.app.sharing && win.app.picked() == 0 { return }
     win.app.sharing = !win.app.sharing
     if win.app.sharing {
@@ -518,6 +526,7 @@ priv fn adjust(mut win: Win, spot: splitcast.view.Spot, at: u64) needs { splitca
 /// `again` is a key repeating because it is held down.
 priv fn key(mut win: Win, code: u64, again: bool) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.Kernel, splitcast.sys.User, splitcast.sys.Threads, splitcast.sys.Files } {
     let spots = win.screen.areas.len()
+    let before = win.told.clone()
     match code {
         9 => {
             win.screen.keys = true
@@ -530,6 +539,7 @@ priv fn key(mut win: Win, code: u64, again: bool) needs { std.Unsafe, splitcast.
         13 | 32 => {
             // Holding the key must not flick a switch back and forth.
             if again { return }
+            win.screen.keys = true
             let f = win.screen.focus
             press(mut win, f)
         }
@@ -547,6 +557,11 @@ priv fn key(mut win: Win, code: u64, again: bool) needs { std.Unsafe, splitcast.
             save(win)
         }
         _ => {}
+    }
+    // Starting and stopping already said what is happening now.
+    if win.screen.keys && code != 27 && !(win.screen.focus == .Share && win.told != before) {
+        let line = splitcast.view.spoken(win.app, win.screen, win.screen.focus)
+        splitcast.sys.say(win.h, line)
     }
     redraw(win)
 }
@@ -586,7 +601,7 @@ priv fn put(at: u64, s: str, room: u64) needs { std.Unsafe } {
     for i in 0..std.num.min(units.len(), room) { splitcast.sys.w16(at + i * 2, units[i]) }
 }
 
-priv fn menu(mut win: Win) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.User, splitcast.sys.Threads } {
+priv fn menu(mut win: Win) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.User, splitcast.sys.Threads } {
     let m = splitcast.sys.User.popup()
     let ready = win.app.sharing || win.app.picked() > 0
     for (id, off, label) in [(1u64, false, "Open Splitcast"), (2, !ready, if win.app.sharing { "Stop sharing" } else { "Start sharing" }), (3, false, "Quit")] {

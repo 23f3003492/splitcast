@@ -8,3 +8,26 @@ test "slider keys do what they do everywhere else" {
     assert step(end, 50) == 100 && step(home, 50) == 0
     assert step(right, 99) == 100 && step(left, 1) == 0 && step(page_down, 4) == 0
 }
+
+test "a screen reader hears each control's name, kind and setting" {
+    let a = splitcast.model.App.new()
+    let buds = splitcast.devices.Device { id: "b", name: "Buds", detail: "", kind: .Bluetooth, call_only: false }
+    let laptop = splitcast.devices.Device { id: "l", name: "Speakers", detail: "", kind: .Speakers, call_only: false }
+    a.found([laptop, buds], "l", 40, false)
+    a.rows[1].volume = 65
+    a.rows[1].delay = 120
+    let s = Screen.new()
+    assert spoken(a, s, .Switch(1)) == "Buds, switch, on. Bluetooth"
+    assert spoken(a, s, .Volume(1)) == "Buds volume, slider, 65 percent"
+    assert spoken(a, s, .Delay(1)) == "Hold back Buds, slider, 120 milliseconds"
+    assert spoken(a, s, .Sync(1)) == "Sync Buds, button, closed"
+    assert spoken(a, s, .HostVolume) == "This PC volume, slider, 40 percent"
+    assert spoken(a, s, .Share) == "Share with Buds, button"
+    a.rows[1].on = false
+    assert spoken(a, s, .Share) == "Tick a device to share, button"
+    assert spoken(a, s, .Gear) == "Settings, button"
+    s.panel = true
+    assert spoken(a, s, .Gear) == "Done, button"
+    assert spoken(a, s, .Theme(0)) == "Auto look, chosen"
+    assert spoken(a, s, .Pref(3)) == "Include new headphones, switch, on"
+}

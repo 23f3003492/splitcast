@@ -19,6 +19,8 @@ pub shareable extern service Com {
     @indirect fn call_line(fp: u64, this: u64, a: u64, b: u64, brush: u64, width: f32, style: u64) -> i32
     /// `DrawBitmap`: bitmap, destination, opacity, filter, source.
     @indirect fn call_bitmap(fp: u64, this: u64, bitmap: u64, to: u64, opacity: f32, filter: u64, from: u64) -> i32
+    /// `UiaReturnRawElementProvider`: window, two message values, provider.
+    @indirect fn answer(fp: u64, h: u64, w: u64, l: u64, provider: u64) -> u64
     @indirect fn call_f1(fp: u64, this: u64, a: f32, b: u64) -> i32
 }
 

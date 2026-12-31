@@ -429,6 +429,12 @@ priv fn add(mut s: Screen, p: splitcast.paint.Painter, t: splitcast.paint.Theme,
     y + 72.0
 }
 
+/// The words on the button.
+priv fn offer(a: splitcast.model.App) -> str {
+    let n = a.picked()
+    if a.sharing { "Stop sharing" } else if n > 0 { "Share with ${who(a, n)}" } else { "Tick a device to share" }
+}
+
 /// The one action, saying exactly what it will do. Solid when it starts something, glass when it
 /// stops it.
 priv fn share(a: splitcast.model.App, mut s: Screen, p: splitcast.paint.Painter, t: splitcast.paint.Theme) needs { std.Unsafe, splitcast.sys.Com } {
@@ -439,17 +445,46 @@ priv fn share(a: splitcast.model.App, mut s: Screen, p: splitcast.paint.Painter,
     let n = a.picked()
     if a.sharing {
         p.glass(b.x, b.y, b.w, b.h, 20.0, t, if down { 1.2 } else if over { 2.0 } else { 1.6 })
-        p.text("Stop sharing", .Action, .Center, b.x, b.y, b.w, b.h, t.text)
+        p.text(offer(a), .Action, .Center, b.x, b.y, b.w, b.h, t.text)
     } else if n > 0 {
         p.fill(b.x, b.y, b.w, b.h, 20.0, t.button, if down { 0.8 } else if over { 0.92 } else { 1.0 })
-        p.text("Share with ${who(a, n)}", .Action, .Center, b.x + 16.0, b.y, b.w - 32.0, b.h, t.on_button)
+        p.text(offer(a), .Action, .Center, b.x + 16.0, b.y, b.w - 32.0, b.h, t.on_button)
     } else {
         p.glass(b.x, b.y, b.w, b.h, 20.0, t, 0.6)
-        p.text("Tick a device to share", .Action, .Center, b.x, b.y, b.w, b.h, t.muted)
+        p.text(offer(a), .Action, .Center, b.x, b.y, b.w, b.h, t.muted)
     }
 }
 
 pub const VERSION: str = "0.4.2"
+priv const LOOKS: [str; 3] = ["Auto", "Light", "Dark"]
+priv const CHOICES: [str; 5] = ["Open when I sign in", "Start sharing right away", "Keep playing when I close it", "Include new headphones", "Warn me if a mic hurts the sound"]
+
+/// What a screen reader says for a control: its name, what it is, and how it is set.
+pub fn spoken(a: splitcast.model.App, s: Screen, spot: Spot) -> str {
+    match spot {
+        .None => ""
+        .Hide => "Minimise, button"
+        .Close => "Close, button"
+        .Gear => if s.panel { "Done, button" } else { "Settings, button" }
+        .Theme(i) => "${LOOKS[i]} look, ${if a.prefs.theme == i { "chosen" } else { "not chosen" }}"
+        .Pref(i) => {
+            let on = match i { 0 => s.at_login, 1 => a.prefs.eager, 2 => a.prefs.stay, 3 => a.prefs.include, _ => a.prefs.mic }
+            "${CHOICES[i]}, switch, ${said(on)}"
+        }
+        .Updates => "Version $VERSION. Check for updates, link"
+        .Report => "Report a problem, link"
+        .HostSwitch => "${host_name(a)}, switch, ${said(!a.host_muted)}. ${host_status(a)}"
+        .HostVolume => "${host_name(a)} volume, slider, ${a.host_level} percent"
+        .Switch(i) => "${friendly(a, i)}, switch, ${said(a.rows[i].on)}. ${status(a, a.rows[i], s.quiet())}"
+        .Volume(i) => "${friendly(a, i)} volume, slider, ${a.rows[i].volume} percent"
+        .Sync(i) => "Sync ${friendly(a, i)}, button, ${if s.tuning == .Some(i) { "open" } else { "closed" }}"
+        .Delay(i) => "Hold back ${friendly(a, i)}, slider, ${a.rows[i].delay} milliseconds"
+        .Add => "Add headphones, button. Opens Bluetooth settings"
+        .Share => "${offer(a)}, button"
+    }
+}
+
+priv fn said(on: bool) -> str { if on { "on" } else { "off" } }
 
 /// Everything someone can change, in plain words and three groups.
 priv fn settings(a: splitcast.model.App, mut s: Screen, p: splitcast.paint.Painter, t: splitcast.paint.Theme) needs { std.Unsafe, splitcast.sys.Com } {
@@ -460,7 +495,7 @@ priv fn settings(a: splitcast.model.App, mut s: Screen, p: splitcast.paint.Paint
     p.text("Look", .Body, .Left, EDGE + 4.0, 104.0, WIDE, 24.0, t.muted)
     p.glass(EDGE, 132.0, WIDE, 64.0, 20.0, t)
     let third = (WIDE - 16.0) / 3.0
-    for (i, glyph, name) in [(0u64, "\u{E7F8}", "Auto"), (1, "\u{E706}", "Light"), (2, "\u{E708}", "Dark")] {
+    for (i, glyph, name) in [(0u64, "\u{E7F8}", LOOKS[0]), (1, "\u{E706}", LOOKS[1]), (2, "\u{E708}", LOOKS[2])] {
         let b = Area { spot: .Theme(i), x: EDGE + 8.0 + i.to_f32() * third, y: 140.0, w: third, h: 48.0 }
         s.areas.push(b)
         let on = a.prefs.theme == i
@@ -473,11 +508,11 @@ priv fn settings(a: splitcast.model.App, mut s: Screen, p: splitcast.paint.Paint
     let y: f32 = 208.0
     p.text("Opening and closing", .Body, .Left, EDGE + 4.0, y, WIDE, 24.0, t.muted)
     y = choices(mut s, p, t, y + 28.0, row, 0, [
-        ("\u{E77B}", "Open when I sign in", s.at_login), ("\u{E768}", "Start sharing right away", a.prefs.eager)
-        ("\u{E8BB}", "Keep playing when I close it", a.prefs.stay),
+        ("\u{E77B}", CHOICES[0], s.at_login), ("\u{E768}", CHOICES[1], a.prefs.eager)
+        ("\u{E8BB}", CHOICES[2], a.prefs.stay),
     ]) + 12.0
     p.text("Devices", .Body, .Left, EDGE + 4.0, y, WIDE, 24.0, t.muted)
-    y = choices(mut s, p, t, y + 28.0, row, 3, [("\u{E7F6}", "Include new headphones", a.prefs.include), ("\u{E720}", "Warn me if a mic hurts the sound", a.prefs.mic)]) + 8.0
+    y = choices(mut s, p, t, y + 28.0, row, 3, [("\u{E7F6}", CHOICES[3], a.prefs.include), ("\u{E720}", CHOICES[4], a.prefs.mic)]) + 8.0
 
     for (spot, name, x, w) in [(Spot.Updates, "Version $VERSION. Check for updates", EDGE + 4.0, 252.0f32), (.Report, "Report a problem", WIDTH - EDGE - 132.0, 128.0)] {
         s.areas.push(Area { spot, x, y, w, h: 32.0 })

@@ -1,0 +1,110 @@
+/// Speaks through whatever screen reader is running, such as Narrator or NVDA. Windows asks a window
+/// for its "provider" only when one is, so for everyone else none of this is even loaded.
+namespace splitcast.sys
+
+pub shareable extern service Speech {
+    @c_symbol("splitcast_say_query")
+    fn query() -> std.ffi.CFn<fn(u64, u64, u64) -> i32>
+    @c_symbol("splitcast_say_ref")
+    fn count() -> std.ffi.CFn<fn(u64) -> u32>
+    @c_symbol("splitcast_say_options")
+    fn options() -> std.ffi.CFn<fn(u64, u64) -> i32>
+    @c_symbol("splitcast_say_nothing")
+    fn nothing() -> std.ffi.CFn<fn(u64, i32, u64) -> i32>
+    @c_symbol("splitcast_say_host")
+    fn host() -> std.ffi.CFn<fn(u64, u64) -> i32>
+}
+
+// The provider is one block: its vtable's address, the window, three calls, then the vtable.
+priv const WINDOW: u64 = 8
+priv const HOST: u64 = 16
+priv const NOTIFY: u64 = 24
+priv const ANSWER: u64 = 32
+priv const TABLE: u64 = 40
+/// GWLP_USERDATA, where the window keeps its provider.
+priv const KEEP: i32 = -21
+
+@c_fn("splitcast_say_query")
+pub fn splitcast_say_query(this: u64, iid: u64, out: u64) -> i32 {
+    provide { std.Unsafe } {
+        // IUnknown or IRawElementProviderSimple, told apart by their first four bytes.
+        let known = r32(iid) == 0 || r32(iid) == 0xD6DD_68D1
+        w64(out, if known { this } else { 0 })
+        if known { 0 } else { -2_147_467_262 }
+    }
+}
+
+/// It lives as long as the app, so nobody needs to count.
+@c_fn("splitcast_say_ref")
+pub fn splitcast_say_ref(_this: u64) -> u32 { 1 }
+
+@c_fn("splitcast_say_options")
+pub fn splitcast_say_options(_this: u64, out: u64) -> i32 {
+    // Lives in this process, and safe to call from any thread.
+    provide { std.Unsafe } { w32(out, 2) }
+    0
+}
+
+/// No patterns or properties of our own: Windows' answers for a plain window will do.
+@c_fn("splitcast_say_nothing")
+pub fn splitcast_say_nothing(_this: u64, _id: i32, out: u64) -> i32 {
+    provide { std.Unsafe } { w64(out, 0) }
+    0
+}
+
+@c_fn("splitcast_say_host")
+pub fn splitcast_say_host(this: u64, out: u64) -> i32 {
+    provide { std.Unsafe, Com } { Com.call1(r64(this + HOST), r64(this + WINDOW), out) }
+}
+
+/// Looks up `name`, whose letters are all plain ASCII.
+priv fn find(library: u64, name: str) -> u64 needs { std.Unsafe, Heap, User } {
+    let p = alloc(name.len() + 1)
+    for i in 0..name.len() { w8(p + i, name.byte(i)) }
+    let at = User.find_call(library, p)
+    free(p)
+    at
+}
+
+/// Answers a screen reader asking what this window is. 0 if this Windows cannot.
+priv fn introduce(h: u64, w: u64, l: u64) -> u64 needs { std.Unsafe, Heap, Com, User, Speech } {
+    let me = User.kept(h, KEEP)
+    if me == 0 {
+        // Only from the Windows folder, never from beside the app.
+        let name = wstr("UIAutomationCore.dll")
+        let library = User.library(name, 0, 0x800)
+        free(name)
+        if library == 0 { return 0 }
+        me = alloc(TABLE + 56)
+        w64(me, me + TABLE)
+        w64(me + WINDOW, h)
+        w64(me + HOST, find(library, "UiaHostProviderFromHwnd"))
+        w64(me + NOTIFY, find(library, "UiaRaiseNotificationEvent"))
+        w64(me + ANSWER, find(library, "UiaReturnRawElementProvider"))
+        let calls = [Speech.query().raw(), Speech.count().raw(), Speech.count().raw(), Speech.options().raw(), Speech.nothing().raw(), Speech.nothing().raw(), Speech.host().raw()]
+        for i in 0..7u64 { w64(me + TABLE + i * 8, calls[i]) }
+        let _ = User.keep(h, KEEP, me)
+    }
+    Com.answer(r64(me + ANSWER), h, w, l, me)
+}
+
+/// Says `text`, dropping anything of ours still waiting to be said.
+pub fn say(h: u64, text: str) needs { std.Unsafe, Heap, Com, User } {
+    let me = User.kept(h, KEEP)
+    // Nobody has asked, or Windows 10 is older than version 1709.
+    if me == 0 || r64(me + NOTIFY) == 0 { return }
+    let (said, id) = (bstr(text), bstr("splitcast"))
+    // An action finished; the newest matters most.
+    let _ = Com.call4(r64(me + NOTIFY), me, 2, 1, said, id)
+    free(said - 8)
+    free(id - 8)
+}
+
+/// Text the way COM likes it: its length in bytes sits just before the letters.
+priv fn bstr(s: str) -> u64 needs { std.Unsafe, Heap } {
+    let units = std.utf16.utf8_to_utf16(s)
+    let p = alloc(8 + (units.len() + 1) * 2) + 8
+    w32(p - 4, (units.len() * 2).to_u32())
+    for i in 0..units.len() { w16(p + i * 2, units[i]) }
+    p
+}
