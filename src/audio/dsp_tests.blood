@@ -89,3 +89,41 @@ test "volume changes ramp instead of stepping" {
     }
     assert last > 0.99
 }
+
+test "a long stall is caught up in one jump" {
+    let h = History.new()
+    let r = Reader.resume(h, 2_160.0)
+    h.written += 24_000
+    r.steer(h, 0, 2_160.0, 0.01)
+    assert r.jumps == 1
+    assert std.f64.abs(h.written.to_f64() - r.pos - 2_160.0) < 1.0
+    r.steer(h, 0, 2_160.0, 0.01)
+    assert r.jumps == 1
+}
+
+test "a listener never reads sound that has not happened yet" {
+    let h = History.new()
+    let r = Reader.resume(h, 1_000.0)
+    r.speed = 1.002
+    let n = r.ready(h)
+    assert n > 900
+    r.pos += n.to_f64() * r.speed
+    assert r.pos + 16.0 < h.written.to_f64()
+    assert r.ready(h) == 0
+}
+
+test "the longest sync setting still fits in memory" {
+    let most = splitcast.model.MAX_DELAY * RATE / 1_000
+    // Half the history is spare, for slow Bluetooth and a stalled device.
+    assert most < HISTORY / 2
+}
+
+test "turning someone down to nothing is silent" {
+    let h = History.new()
+    let k = Kernel.new()
+    for _ in 0..12_000u64 { h.push(1.0, 1.0) }
+    let r = Reader.resume(h, 11_000.0)
+    for _ in 0..4_000u64 { let _ = r.next(h, k, 1.0) }
+    for _ in 0..6_000u64 { let _ = r.next(h, k, 0.0) }
+    assert std.f32.abs(r.next(h, k, 0.0).0) < 0.0001
+}
