@@ -14,3 +14,15 @@ test "a line that is not a device is ignored" {
     assert Device.parse("just a name") == .None
     assert Device.parse("id\tname\tdetail\tb") == .None
 }
+
+test "only things people wear are switched on by themselves" {
+    assert Kind.Bluetooth.worn() && Kind.Headphones.worn() && Kind.UsbHeadphones.worn()
+    assert !Kind.BluetoothSpeaker.worn() && !Kind.Speakers.worn() && !Kind.Hdmi.worn()
+    assert !Kind.Usb.worn() && !Kind.Virtual.worn() && !Kind.Other.worn()
+}
+
+test "enhancers and virtual cables are spotted by name" {
+    for name in ["FxSound Audio Enhancer", "VB-Audio VoiceMeeter VAIO", "Some Virtual Cable"] { assert kind_of("HDAUDIO", 1, name) == .Virtual }
+    // A real Bluetooth device wins, whatever its driver is called.
+    assert kind_of("BTHENUM", 3, "Virtual Bluetooth Adapter") == .Bluetooth
+}
