@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- Fixed uninstalling and updating with the install script while Splitcast is running.
+
 ## 0.1.0
 
 The first release.

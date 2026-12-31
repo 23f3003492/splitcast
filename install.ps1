@@ -12,11 +12,18 @@ $exe = Join-Path $folder 'splitcast.exe'
 $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Splitcast.lnk'
 
 # Close a running copy so its file can be replaced.
-if (Test-Path $exe) { Start-Process $exe '--quit' -Wait; Start-Sleep 1 }
+function Get-Running { Get-Process splitcast -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } }
+if (Get-Running) {
+    Start-Process $exe '--quit' -Wait
+    for ($i = 0; $i -lt 25 -and (Get-Running); $i++) { Start-Sleep -Milliseconds 200 }
+    Get-Running | Stop-Process -Force
+    Start-Sleep -Milliseconds 300
+}
 
 if ($Uninstall) {
-    Remove-Item $folder, (Join-Path $env:APPDATA 'Splitcast') -Recurse -Force -ErrorAction SilentlyContinue
-    Remove-Item $shortcut -Force -ErrorAction SilentlyContinue
+    foreach ($item in $folder, (Join-Path $env:APPDATA 'Splitcast'), $shortcut) {
+        if (Test-Path $item) { Remove-Item $item -Recurse -Force }
+    }
     'Splitcast is removed.'
     return
 }
