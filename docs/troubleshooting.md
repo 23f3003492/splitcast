@@ -65,7 +65,7 @@ An app is using the headphones' microphone, which drops Bluetooth headphones to 
 The same sound may be reaching them twice.
 
 1. Quit other apps that copy sound between devices.
-2. If you use a sound enhancer, update Splitcast. Since 0.3.0 it finds the headphones behind the enhancer and doesn't
+2. If you use a sound enhancer, update Splitcast. Since 0.2.1 it finds the headphones behind the enhancer and doesn't
    send them a second copy.
 3. Switch off any row that says **May cause an echo**.
 
