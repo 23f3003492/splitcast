@@ -8,8 +8,7 @@ No code needed:
 
 - [Tell us how your headphones or speakers work](https://github.com/23f3003492/splitcast/issues/new?template=device.yml).
   Wired, USB, HDMI and Windows 10 reports help most, because we have tested the fewest of those.
-- [Improve a translation](https://github.com/23f3003492/splitcast/issues/new?template=translation.yml), or copy
-  `docs/README.es.md` to start a new language.
+- [Improve a translation, or add your language](docs/translating.md).
 
 ## Build
 
