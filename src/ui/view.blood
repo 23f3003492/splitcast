@@ -140,7 +140,8 @@ pub fn status(a: splitcast.model.App, r: splitcast.model.Row, quiet: bool) -> st
     if r.tries > 0 && r.link != .Live { return "In use elsewhere? Still trying..." }
     match r.link {
         .Opening => "Connecting..."
-        .Failed => "Trying again..."
+        // A device that was refused has `tries`, so only a full house gets here.
+        .Failed => "All 8 places are taken"
         .Live => if quiet { "Connected, nothing playing" } else { "Listening now" }
         .Idle => if a.sharing { "Not sharing" } else { match r.kind {
             .Bluetooth => "Bluetooth", .BluetoothSpeaker => "Bluetooth speaker", .UsbHeadphones | .Usb => "USB"

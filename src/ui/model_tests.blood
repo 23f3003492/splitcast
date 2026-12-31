@@ -159,3 +159,20 @@ test "choices made in settings are kept and respected" {
     b.found([dev("laptop", .Speakers), dev("buds", .Bluetooth)], "laptop", 50, false)
     assert b.picked() == 0
 }
+
+test "a ninth device waits for a place and gets it when someone leaves" {
+    let a = App.new()
+    let list: Vec<splitcast.devices.Device> = [dev("laptop", .Speakers)]
+    for i in 1..10u64 { list.push(dev("buds $i", .Bluetooth)) }
+    a.found(list, "laptop", 50, false)
+    a.sharing = true
+    assert a.settle().len() == 8
+    for i in 1..9u64 { a.opened(a.rows[i].token, true) }
+    assert a.live() == 8 && a.rows[9].link == .Failed && a.rows[9].slot == 0
+    assert splitcast.view.status(a, a.rows[9], false) == "All 8 places are taken"
+    a.rows[3].on = false
+    let _ = a.settle()
+    a.retry()
+    assert a.settle().len() == 1
+    assert a.rows[9].link == .Opening && a.rows[9].slot > 0
+}
