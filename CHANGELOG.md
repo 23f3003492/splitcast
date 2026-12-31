@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0
+
+- **Speaks to screen readers.** Narrator, NVDA and others say each control, its setting, and when sharing starts or
+  stops. Needs Windows 10 version 1709 or later. Please tell us how it works for you.
+- **Better by keyboard.** Page Up, Page Down, Home, End and the up and down arrows now move sliders, and holding Enter no
+  longer flicks a switch back and forth.
+- A ninth device now says that all 8 places are taken, instead of "Trying again..." for ever.
+- New [troubleshooting guide](https://github.com/23f3003492/splitcast/blob/main/docs/troubleshooting.md), and the README
+  in Hindi, Spanish and Chinese.
+
 ## 0.4.2
 
 - The volume in Splitcast now moves with your volume keys as you press them.

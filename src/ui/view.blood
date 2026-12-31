@@ -455,7 +455,7 @@ priv fn share(a: splitcast.model.App, mut s: Screen, p: splitcast.paint.Painter,
     }
 }
 
-pub const VERSION: str = "0.4.2"
+pub const VERSION: str = "0.5.0"
 priv const LOOKS: [str; 3] = ["Auto", "Light", "Dark"]
 priv const CHOICES: [str; 5] = ["Open when I sign in", "Start sharing right away", "Keep playing when I close it", "Include new headphones", "Warn me if a mic hurts the sound"]
 
