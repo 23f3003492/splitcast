@@ -40,9 +40,10 @@ test "headphones that drop out rejoin when they come back" {
     a.opened(a.rows[1].token, true)
     a.lost(a.rows[1].token)
     assert a.settle().len() == 0
+    assert a.shown(1) && a.rows[1].away && a.missing()
     a.found([dev("laptop", .Speakers), dev("buds", .Bluetooth), dev("cans", .Bluetooth)], "laptop", 50, false)
     assert a.settle().len() == 1
-    assert a.rows[1].link == .Opening
+    assert a.rows[1].link == .Opening && !a.rows[1].away
 }
 
 test "a listener that becomes the Windows output is not played twice" {
@@ -79,4 +80,53 @@ test "late news about an earlier use of a slot is ignored" {
     a.opened(a.rows[1].token, true)
     a.lost(old)
     assert a.rows[1].link == .Live
+}
+
+test "a device that will not connect is tried again" {
+    let a = party()
+    a.sharing = true
+    let _ = a.settle()
+    a.opened(a.rows[1].token, false)
+    a.opened(a.rows[2].token, true)
+    assert a.missing() && a.settle().len() == 0
+    a.retry()
+    assert a.settle().len() == 1
+    a.opened(a.rows[1].token, true)
+    assert !a.missing() && a.rows[1].tries == 0
+}
+
+test "someone unplugged while sharing stays on show, and is forgotten after" {
+    let a = party()
+    a.sharing = true
+    let _ = a.settle()
+    a.opened(a.rows[1].token, true)
+    a.found([dev("laptop", .Speakers), dev("cans", .Bluetooth)], "laptop", 50, false)
+    let _ = a.settle()
+    assert a.shown(1) && a.rows[1].away && a.rows[1].slot == 0
+    a.sharing = false
+    let _ = a.settle()
+    assert !a.shown(1)
+}
+
+test "the call side of a headset shows only when it is all there is" {
+    let a = App.new()
+    let call = dev("buds", .Bluetooth)
+    call.id = "buds-call"
+    call.call_only = true
+    let old = dev("old mono headset", .Bluetooth)
+    old.call_only = true
+    a.found([dev("laptop", .Speakers), dev("buds", .Bluetooth), call, old], "laptop", 50, false)
+    assert a.picked() == 2
+}
+
+test "every way of attaching a device is recognised" {
+    assert splitcast.devices.kind_of("BTHENUM", 3, "Neckband") == .Bluetooth
+    assert splitcast.devices.kind_of("BTHENUM", 1, "Boom") == .BluetoothSpeaker
+    assert splitcast.devices.kind_of("BTHHFENUM", 5, "Mono headset") == .Bluetooth
+    assert splitcast.devices.kind_of("USB", 5, "Gaming headset") == .UsbHeadphones
+    assert splitcast.devices.kind_of("USB", 1, "USB DAC") == .Usb
+    assert splitcast.devices.kind_of("HDAUDIO", 3, "Realtek(R) Audio") == .Headphones
+    assert splitcast.devices.kind_of("HDAUDIO", 1, "Realtek(R) Audio") == .Speakers
+    assert splitcast.devices.kind_of("HDAUDIO", 9, "NVIDIA High Definition Audio") == .Hdmi
+    assert splitcast.devices.kind_of("ROOT", 1, "FxSound Audio Enhancer") == .Virtual
 }

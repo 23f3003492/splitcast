@@ -44,19 +44,23 @@ pub fn run() needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcas
     splitcast.sys.w64(m + 72, icon)
     let _ = splitcast.sys.User.register_class(m)
 
-    // A fixed size, in the corner by the tray, shorter if the screen is.
+    // A fixed size, shorter if the screen is.
     let dpi = splitcast.sys.User.system_dpi()
     let _ = splitcast.sys.User.work_area(48, 0, m, 0)
+    let (left, top) = (splitcast.sys.ri(m), splitcast.sys.ri(m + 4))
     let (right, bottom) = (splitcast.sys.ri(m + 8), splitcast.sys.ri(m + 12))
-    let room = (bottom - splitcast.sys.ri(m + 4)).to_f32() * 96.0 / dpi.to_f32() - 32.0
+    let room = (bottom - top).to_f32() * 96.0 / dpi.to_f32() - 32.0
     let tall = std.f32.min(splitcast.view.HEIGHT, std.f32.floor(room / 8.0) * 8.0)
     let w = splitcast.view.WIDTH.to_i32() * dpi.to_i32() / 96
     let h = tall.to_i32() * dpi.to_i32() / 96
-    let hwnd = splitcast.sys.User.create(0, class, title, 0x00C2_0000, right - w - 16, bottom - h - 16, w, h, 0, 0, inst, 0)
+    let settings = splitcast.sys.settings_path()
+    let saved = splitcast.sys.load(settings)
+    // Where it was last time, if that is still on a screen; otherwise the middle.
+    let (x, y) = place(saved, w) ?? (left + (right - left - w) / 2, top + (bottom - top - h) / 2)
+    let hwnd = splitcast.sys.User.create(0, class, title, 0x00C2_0000, x, y, w, h, 0, 0, inst, 0)
 
     let app = splitcast.model.App.new()
-    let settings = splitcast.sys.settings_path()
-    app.load(splitcast.sys.load(settings))
+    app.load(saved)
     let reborn = splitcast.sys.wstr("TaskbarCreated")
     let win = Win {
         h: hwnd, m, icon, control: 0, app, screen: splitcast.view.Screen.new(), painter: splitcast.paint.Painter.new()
@@ -97,6 +101,20 @@ pub fn run() needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcas
     let _ = splitcast.sys.Kernel.wait(thread, 4_000)
 }
 
+/// The saved window position, if its title bar would still be on a screen.
+priv fn place(saved: str, w: i32) -> Option<(i32, i32)> needs { splitcast.sys.User } {
+    for line in saved.lines() {
+        let f = line.split("\t")
+        if f.len() != 3 || f[0] != "window" { continue }
+        let x = (std.num.parse_i64(f[1]) ?? return .None).to_i32()
+        let y = (std.num.parse_i64(f[2]) ?? return .None).to_i32()
+        // A point is passed as its two halves packed together.
+        let at = ((x + w / 2).to_i64() & 0xFFFF_FFFF) | ((y + 24).to_i64() << 32)
+        if splitcast.sys.User.monitor_at(at, 0) != 0 { return .Some((x, y)) }
+    }
+    .None
+}
+
 /// Asks a running Splitcast to quit, for scripts and uninstallers.
 pub fn stop() needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.User } {
     let class = splitcast.sys.wstr(CLASS)
@@ -135,6 +153,7 @@ priv fn handle(mut win: Win) -> bool needs { std.Unsafe, splitcast.sys.Heap, spl
             redraw(win)
         }
         splitcast.sys.MSG_SHOW => reveal(mut win)
+        splitcast.sys.MSG_MOVED => save(win)
         splitcast.sys.MSG_CLOSE => leave(mut win)
         splitcast.sys.MSG_QUIT => quit(mut win)
         splitcast.sys.MSG_DEVICES => { let _ = splitcast.sys.User.set_timer(win.h, 2, 600, 0) }
@@ -151,7 +170,7 @@ priv fn handle(mut win: Win) -> bool needs { std.Unsafe, splitcast.sys.Heap, spl
             // The line under the heading changes between silence and sound.
             if was != win.screen.quiet() { redraw(win) }
             if seen(win) && win.painter.begin(win.h, win.theme) {
-                splitcast.view.draw_wave(win.app, win.screen, win.painter, win.theme)
+                splitcast.view.draw_flow(win.app, win.screen, win.painter, win.theme)
                 win.painter.end()
             }
         }
@@ -257,12 +276,12 @@ priv fn reveal(mut win: Win) needs { splitcast.sys.User, splitcast.sys.Threads }
 }
 
 /// Closing the window quits, unless people are listening.
-priv fn leave(mut win: Win) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.User, splitcast.sys.Threads } {
+priv fn leave(mut win: Win) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.User, splitcast.sys.Threads } {
     if win.app.sharing { hide(mut win) } else { quit(mut win) }
 }
 
 /// Hiding the window keeps the sound going; the tray icon brings it back.
-priv fn hide(mut win: Win) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.User, splitcast.sys.Threads } {
+priv fn hide(mut win: Win) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.User, splitcast.sys.Threads } {
     let _ = splitcast.sys.User.show(win.h, 0)
     if !win.told_tray {
         win.told_tray = true
@@ -277,7 +296,10 @@ priv fn hide(mut win: Win) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys
 priv fn pace(mut win: Win) needs { splitcast.sys.User, splitcast.sys.Threads } {
     let open = seen(win)
     let moving = win.screen.host_slide != host_goal(win) || win.screen.glow != if win.app.flowing { 1.0f32 } else { 0.0 }
-    for r in win.app.rows { if r.slide != if r.on { 1.0f32 } else { 0.0 } { moving = true } }
+    for i in 0..win.app.rows.len() {
+        if win.app.rows[i].slide != if win.app.rows[i].on { 1.0f32 } else { 0.0 } { moving = true }
+        if win.app.rows[i].open != sync_goal(win, i) { moving = true }
+    }
     let ms: u32 = if open && moving { 15 } else if open || win.app.sharing { 3_000 } else { 0 }
     if ms != win.timer {
         win.timer = ms
@@ -296,16 +318,25 @@ priv fn ease(v: f32, goal: f32, step: f32) -> f32 {
     if std.f32.abs(goal - next) < 0.02 { goal } else { next }
 }
 
+priv fn sync_goal(win: Win, i: u64) -> f32 { if win.screen.tuning == .Some(i) { 1.0 } else { 0.0 } }
+
 priv fn host_goal(win: Win) -> f32 { if win.app.host_muted { 0.0 } else { 1.0 } }
 
 priv fn tick(mut win: Win) needs { splitcast.sys.User, splitcast.sys.Threads } {
     if win.timer > 100 {
         if win.app.sharing && !win.app.flowing { ask(win, splitcast.sys.C_SOURCE, 0, 0) }
+        if win.app.missing() {
+            win.app.retry()
+            ask(win, splitcast.sys.C_SCAN, 0, 0)
+        }
         // Catches the output or volume being changed in Windows, which sends no device message.
         if win.screen.held == .None { ask(win, splitcast.sys.C_PEEK, 0, 0) }
         return
     }
-    for r in mut win.app.rows { r.slide = ease(r.slide, if r.on { 1.0 } else { 0.0 }, 0.28) }
+    for i in 0..win.app.rows.len() {
+        win.app.rows[i].slide = ease(win.app.rows[i].slide, if win.app.rows[i].on { 1.0 } else { 0.0 }, 0.28)
+        win.app.rows[i].open = ease(win.app.rows[i].open, sync_goal(win, i), 0.28)
+    }
     win.screen.host_slide = ease(win.screen.host_slide, host_goal(win), 0.28)
     win.screen.glow = ease(win.screen.glow, if win.app.flowing { 1.0 } else { 0.0 }, 0.12)
     redraw(win)
@@ -365,7 +396,7 @@ priv fn toggle_sharing(mut win: Win) needs { std.Unsafe, splitcast.sys.Heap, spl
     news(mut win)
 }
 
-priv fn press(mut win: Win, spot: splitcast.view.Spot) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Kernel, splitcast.sys.User, splitcast.sys.Threads, splitcast.sys.Files } {
+priv fn press(mut win: Win, spot: splitcast.view.Spot) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.Kernel, splitcast.sys.User, splitcast.sys.Threads, splitcast.sys.Files } {
     match spot {
         .Share => toggle_sharing(mut win)
         .Switch(i) => {
@@ -379,7 +410,10 @@ priv fn press(mut win: Win, spot: splitcast.view.Spot) needs { std.Unsafe, split
             host_volume(win)
             pace(mut win)
         }
-        .Sync(i) => { win.screen.tuning = if win.screen.tuning == .Some(i) { Option.None } else { Option.Some(i) } }
+        .Sync(i) => {
+            win.screen.tuning = if win.screen.tuning == .Some(i) { Option.None } else { Option.Some(i) }
+            pace(mut win)
+        }
         .Add => splitcast.sys.open_uri("ms-settings:bluetooth")
         .Hide => { let _ = splitcast.sys.User.show(win.h, 6) }
         .Close => leave(mut win)
@@ -427,7 +461,7 @@ priv fn adjust(mut win: Win, spot: splitcast.view.Spot, at: u64) needs { splitca
     redraw(win)
 }
 
-priv fn key(mut win: Win, code: u64) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Kernel, splitcast.sys.User, splitcast.sys.Threads, splitcast.sys.Files } {
+priv fn key(mut win: Win, code: u64) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.Kernel, splitcast.sys.User, splitcast.sys.Threads, splitcast.sys.Files } {
     let spots = win.screen.areas.len()
     match code {
         9 => {
@@ -460,7 +494,13 @@ priv fn key(mut win: Win, code: u64) needs { std.Unsafe, splitcast.sys.Heap, spl
     redraw(win)
 }
 
-priv fn save(win: Win) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Kernel, splitcast.sys.Files } { splitcast.sys.save(win.settings, win.app.save()) }
+priv fn save(win: Win) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Kernel, splitcast.sys.User, splitcast.sys.Files } {
+    let r: [i32; 4] = [0, 0, 0, 0]
+    let _ = splitcast.sys.User.window_rect(win.h, mut r[0..4])
+    // A minimised window reports a position far off screen.
+    let spot = if splitcast.sys.User.iconic(win.h) == 0 { "window\t${r[0]}\t${r[1]}\n" } else { "" }
+    splitcast.sys.save(win.settings, "${win.app.save()}$spot")
+}
 
 /// Adds (0), updates (1) or removes (2) the tray icon, with an optional balloon.
 priv fn tray(win: Win, action: u32, note: str) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.User } {

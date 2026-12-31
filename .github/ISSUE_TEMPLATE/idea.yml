@@ -1,0 +1,9 @@
+name: Idea
+description: Something Splitcast could do
+labels: [idea]
+body:
+  - type: textarea
+    attributes:
+      label: What are you trying to do?
+      description: The situation, rather than the solution, helps most.
+    validations: { required: true }

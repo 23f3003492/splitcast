@@ -14,5 +14,5 @@ body:
   - type: input
     attributes:
       label: Splitcast and Windows versions
-      placeholder: Splitcast 0.1.0, Windows 11 25H2
+      placeholder: Splitcast 0.2.0, Windows 11 25H2
     validations: { required: true }

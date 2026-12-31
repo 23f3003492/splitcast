@@ -50,6 +50,7 @@ Package {
             "KillTimer",
             "LoadCursorW",
             "LoadIconW",
+            "MonitorFromPoint",
             "MsgWaitForMultipleObjectsEx",
             "PeekMessageW",
             "PostMessageW",

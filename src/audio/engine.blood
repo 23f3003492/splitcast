@@ -13,6 +13,8 @@ priv const SILENT: u32 = 2
 /// powered, which some let you hear as a faint hiss.
 priv const REST: u64 = 1_500
 /// Quieter than this, about -80 dB, counts as silence.
+/// A device that makes no progress for this long, in seconds, is treated as gone.
+priv const STUCK: f64 = 2.0
 priv const HUSH: f32 = 0.0001
 /// Full volume.
 pub const ONE: f32 = 65536.0
@@ -29,6 +31,8 @@ priv struct Lane {
     gaps: u64
     /// Paused because nothing has played for a while, so the headphones can rest.
     resting: bool
+    /// Seconds the device has gone without playing anything it was given.
+    stuck: f64
 }
 
 pub shareable extern service Entry {
@@ -55,13 +59,14 @@ priv fn run(window: u64, control: u32, move event: u64) needs { std.Unsafe, spli
     let kernel = splitcast.dsp.Kernel.new()
     let lanes: Vec<Lane> = []
     for _ in 0..SLOTS {
-        lanes.push(Lane { token: 0, stream: 0, volume: 0.0, delay: 0, reader: splitcast.dsp.Reader.start(history, 0.0), gaps: 0, resting: false })
+        lanes.push(Lane { token: 0, stream: 0, volume: 0.0, delay: 0, reader: splitcast.dsp.Reader.start(history, 0.0), gaps: 0, resting: false, stuck: 0.0 })
     }
     let out = splitcast.sys.alloc(128)
     let watched = false
     let peak: f32 = 0.0
     let blocks: u64 = 0
     let hushed: u64 = 0
+    let starved: f64 = 0.0
     let last = splitcast.sys.seconds()
     let running = true
     while running {
@@ -87,7 +92,7 @@ priv fn run(window: u64, control: u32, move event: u64) needs { std.Unsafe, spli
                     let delay = splitcast.sys.r64(l + 48)
                     lanes[s] = Lane {
                         token: w, stream: l, volume: splitcast.sys.r64(l + 40).to_f32() / ONE, delay
-                        reader: splitcast.dsp.Reader.start(history, (BASE_LAG + delay).to_f64()), gaps: 0, resting: false
+                        reader: splitcast.dsp.Reader.start(history, (BASE_LAG + delay).to_f64()), gaps: 0, resting: false, stuck: 0.0
                     }
                 }
                 splitcast.sys.A_DROP => give_back(mut lanes[s], control)
@@ -109,10 +114,14 @@ priv fn run(window: u64, control: u32, move event: u64) needs { std.Unsafe, spli
         }
 
         if lanes[0].stream != 0 {
+            let before = history.written
             let (ok, loudest) = capture(lanes[0].stream, mut history, out)
             peak = std.f32.max(peak, loudest)
             hushed = if loudest > HUSH { 0 } else { hushed + 1 }
-            if !ok || !keep_awake(lanes[0].stream, out) {
+            // The silent stream keeps blocks coming, so none at all means the source has frozen.
+            starved = if history.written != before || splitcast.sys.r64(lanes[0].stream + 16) == 0 { 0.0 } else { starved + dt }
+            if !ok || starved > STUCK || !keep_awake(lanes[0].stream, out) {
+                starved = 0.0
                 give_back(mut lanes[0], control)
                 let _ = splitcast.sys.User.post(window, splitcast.sys.W_LOST, 0, 0)
             }
@@ -202,6 +211,8 @@ priv fn play(mut l: Lane, h: splitcast.dsp.History, k: splitcast.dsp.Kernel, dt:
     let render = splitcast.sys.r64(l.stream + 8)
     if splitcast.sys.Com.call1(splitcast.sys.slot(client, 6), client, out) < 0 { return false }
     let queued = splitcast.sys.r32(out).to_u64()
+    l.stuck = if queued >= QUEUE { l.stuck + dt } else { 0.0 }
+    if l.stuck > STUCK { return false }
     let r = l.reader
     r.steer(h, queued, (BASE_LAG + l.delay).to_f64(), dt)
     let n = if queued < QUEUE { std.num.min(QUEUE - queued, r.ready(h)) } else { 0 }

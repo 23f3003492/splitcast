@@ -17,6 +17,10 @@ pub struct Row {
     pub detail: str
     pub kind: splitcast.devices.Kind
     pub present: bool
+    /// Dropped out while sharing; kept on show until it returns or sharing stops.
+    pub away: bool = false
+    /// Failed attempts to connect since the last success.
+    pub tries: u64 = 0
     pub on: bool
     /// Percent.
     pub volume: u64
@@ -28,6 +32,8 @@ pub struct Row {
     pub link: Link = .Idle
     /// The switch position, 0 to 1, as it slides.
     pub slide: f32 = 0.0
+    /// How far its sync controls are open, 0 to 1.
+    pub open: f32 = 0.0
 }
 
 pub struct App {
@@ -57,11 +63,11 @@ pub fn App.new() -> App {
     }
 }
 
-/// Rows worth showing: connected, and not the device Windows already plays through.
-pub fn App.shown(a: App, i: u64) -> bool { a.rows[i].present && a.rows[i].id != a.host }
+/// Rows worth showing: connected or expected back, and not the device Windows already plays through.
+pub fn App.shown(a: App, i: u64) -> bool { (a.rows[i].present || a.rows[i].away) && a.rows[i].id != a.host }
 
 pub fn App.has_headphones(a: App) -> bool {
-    for i in 0..a.rows.len() { if a.shown(i) && (a.rows[i].kind is .Bluetooth | .Headphones) { return true } }
+    for i in 0..a.rows.len() { if a.shown(i) && a.rows[i].kind.worn() { return true } }
     false
 }
 
@@ -77,17 +83,27 @@ pub fn App.live(a: App) -> u64 {
     n
 }
 
+/// Whether a device of this name has a full-quality side.
+priv fn better(list: Vec<splitcast.devices.Device>, name: str) -> bool {
+    for d in list { if !d.call_only && d.name == name { return true } }
+    false
+}
+
 /// Takes in a fresh device list, keeping each device's settings while it is away.
 pub fn App.found(mut a: App, list: Vec<splitcast.devices.Device>, host: str, level: u64, muted: bool) {
-    for r in mut a.rows { r.present = false }
+    for r in mut a.rows {
+        // Until the list says otherwise, someone who was listening has only stepped away.
+        if r.link != .Idle { r.away = true }
+        r.present = false
+    }
     for d in list {
         if d.id == host {
             a.host_name = d.name.clone()
             a.host_detail = d.detail.clone()
             a.host_kind = d.kind
         }
-        // The call side of a headset sounds like a phone line, so it is never offered.
-        if d.call_only { continue }
+        // A headset's call side sounds like a phone line, so it is offered only if there is no other.
+        if d.call_only && better(list, d.name) { continue }
         let known = false
         for r in mut a.rows {
             if r.id == d.id {
@@ -95,12 +111,13 @@ pub fn App.found(mut a: App, list: Vec<splitcast.devices.Device>, host: str, lev
                 r.detail = d.detail.clone()
                 r.kind = d.kind
                 r.present = true
+                r.away = false
                 known = true
             }
         }
         if !known {
-            // Headphones start switched on: sharing with them is why the app is open.
-            let on = d.kind == .Bluetooth || d.kind == .Headphones
+            // Anything worn starts switched on: sharing with people is why the app is open.
+            let on = d.kind.worn()
             a.rows.push(Row { id: d.id.clone(), name: d.name.clone(), detail: d.detail.clone(), kind: d.kind, present: true, on, volume: 100, delay: 0 })
         }
     }
@@ -116,16 +133,20 @@ pub fn App.settle(mut a: App) -> Vec<Ask> {
     let used: [bool; 9] = [true, false, false, false, false, false, false, false, false]
     for r in a.rows { if r.slot > 0 { used[r.slot] = true } }
     for i in 0..a.rows.len() {
-        let want = a.sharing && a.shown(i) && a.rows[i].on
+        let want = a.sharing && a.rows[i].present && a.shown(i) && a.rows[i].on
         if !want && a.rows[i].slot > 0 {
             asks.push(.Close { slot: a.rows[i].slot })
             used[a.rows[i].slot] = false
             a.rows[i].slot = 0
         }
-        if !want { a.rows[i].link = .Idle }
+        if !want {
+            a.rows[i].link = .Idle
+            a.rows[i].tries = 0
+            if !a.sharing || !a.rows[i].on { a.rows[i].away = false }
+        }
     }
     for i in 0..a.rows.len() {
-        let want = a.sharing && a.shown(i) && a.rows[i].on
+        let want = a.sharing && a.rows[i].present && a.shown(i) && a.rows[i].on
         if !want || a.rows[i].link != .Idle { continue }
         let free: u64 = 0
         for s in 1..9u64 { if free == 0 && !used[s] { free = s } }
@@ -147,7 +168,10 @@ pub fn App.opened(mut a: App, token: u64, ok: bool) {
     for r in mut a.rows {
         if r.token == token && r.link == .Opening {
             r.link = if ok { .Live } else { .Failed }
-            if !ok { r.slot = 0 }
+            if ok { r.tries = 0 } else {
+                r.slot = 0
+                r.tries += 1
+            }
         }
     }
 }
@@ -160,8 +184,21 @@ pub fn App.lost(mut a: App, token: u64) {
             r.slot = 0
             r.link = .Idle
             r.present = false
+            r.away = true
         }
     }
+}
+
+/// Whether someone who should be listening is not, and so is worth another look.
+pub fn App.missing(a: App) -> bool {
+    if !a.sharing { return false }
+    for i in 0..a.rows.len() { if a.shown(i) && a.rows[i].on && !(a.rows[i].link is .Live | .Opening) { return true } }
+    false
+}
+
+/// Lets devices that failed to connect try again: a phone may have let go of them by now.
+pub fn App.retry(mut a: App) {
+    for r in mut a.rows { if r.link == .Failed { r.link = .Idle } }
 }
 
 /// One line per device, for the settings file.

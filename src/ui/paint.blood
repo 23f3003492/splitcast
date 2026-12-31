@@ -71,7 +71,7 @@ pub struct Painter {
 }
 
 pub fn Painter.new() -> Painter needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.Files, Factories } {
-    // One scratch block: shapes at 0, colours at 64, out-pointers at 96, gradients at 128, text from 512.
+    // One scratch block: shapes at 0, colours at 72, out-pointers at 96, gradients at 128, text from 512.
     let m = splitcast.sys.alloc(4_096)
     let _ = Factories.d2d(0, splitcast.sys.guid(m, "06152247-6F50-465A-9245-118BFD3B6007"), 0, m + 96)
     let factory = splitcast.sys.r64(m + 96)
@@ -170,7 +170,7 @@ priv fn Painter.open(mut p: Painter, window: u64, t: Theme) -> bool needs { std.
     p.glow = p.finish()
     p.target = p.layer(screen, w, h, pw / 6, ph / 6)
     // Ends inside the strip that is redrawn with the sound, so its edge never shows.
-    p.light(0.0, 0.0, w, h, w * 0.6, 164.0, 240.0, 34.0, t.warm, t.lit * 1.4)
+    p.light(0.0, 0.0, w, h, w * 0.5, 188.0, 260.0, 50.0, t.warm, t.lit * 1.4)
     p.pulse = p.finish()
     p.target = screen
     true
@@ -213,6 +213,26 @@ pub fn Painter.ambient(p: Painter, x: f32, y: f32, w: f32, h: f32, live: f32, be
     p.unclip()
 }
 
+/// Clips to a full-width strip whose top and bottom edges fade out over `top` and `bottom`, so a
+/// scrolling list has soft ends. Ends with `unfade`.
+pub fn Painter.fade(p: Painter, y: f32, w: f32, h: f32, top: f32, bottom: f32) needs { std.Unsafe, splitcast.sys.Com } {
+    p.down(y, h)
+    let mask = p.gradient(10, 0, [(0.0, if top > 0.0 { 0.0 } else { 1.0 }), (top / h, 1.0), (1.0 - bottom / h, 1.0), (1.0, if bottom > 0.0 { 0.0 } else { 1.0 })])
+    // D2D1_LAYER_PARAMETERS: bounds, no shape, an identity transform, full strength, the mask.
+    let at = p.shape(0.0, y, w, h, 0.0)
+    splitcast.sys.w64(at + 16, 0)
+    splitcast.sys.w32(at + 24, 0)
+    for (k, v) in [(28u64, 1.0f32), (32, 0.0), (36, 0.0), (40, 1.0), (44, 0.0), (48, 0.0), (52, 1.0)] { splitcast.sys.wf(at + k, v) }
+    splitcast.sys.w64(at + 56, mask)
+    splitcast.sys.w32(at + 64, 0)
+    let _ = splitcast.sys.Com.call2(splitcast.sys.slot(p.target, 40), p.target, at, 0)
+    splitcast.sys.release(mask)
+}
+
+pub fn Painter.unfade(p: Painter) needs { std.Unsafe, splitcast.sys.Com } {
+    let _ = splitcast.sys.Com.call0(splitcast.sys.slot(p.target, 41), p.target)
+}
+
 priv fn Painter.put_color(p: Painter, at: u64, c: u32, alpha: f32) needs { std.Unsafe } {
     splitcast.sys.wf(at, ((c >> 16) & 255).to_f32() / 255.0)
     splitcast.sys.wf(at + 4, ((c >> 8) & 255).to_f32() / 255.0)
@@ -221,8 +241,8 @@ priv fn Painter.put_color(p: Painter, at: u64, c: u32, alpha: f32) needs { std.U
 }
 
 priv fn Painter.color(p: Painter, c: u32, alpha: f32) -> u64 needs { std.Unsafe } {
-    p.put_color(p.m + 64, c, alpha)
-    p.m + 64
+    p.put_color(p.m + 72, c, alpha)
+    p.m + 72
 }
 
 priv fn Painter.ink(p: Painter, c: u32, alpha: f32) -> u64 needs { std.Unsafe, splitcast.sys.Com } {

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.0
+
+**New look**
+
+- See your sound flow from this PC and split to each listener.
+- Opens in the middle of the screen and remembers where you put it.
+- Cards open and close smoothly, and long lists fade at the edges.
+
+**Any audio device**
+
+- USB headsets are recognised as headphones, and Bluetooth speakers as speakers.
+- Older mono Bluetooth headsets now appear.
+- Two of the same headphones are numbered so you can tell them apart.
+
+**More reliable**
+
+- Keeps trying when a device won't connect, for example while a phone is using it.
+- Devices that drop out stay on the list and rejoin by themselves.
+- Notices a device that freezes without disconnecting, and reconnects it.
+
 ## 0.1.1
 
 - Fixed uninstalling and updating with the install script while Splitcast is running.

@@ -1,0 +1,23 @@
+name: My headphones or speaker
+description: Tell us how Splitcast works with your device, good or bad
+labels: [device]
+body:
+  - type: input
+    attributes:
+      label: Make and model
+      placeholder: Sony WH-1000XM5
+    validations: { required: true }
+  - type: dropdown
+    attributes:
+      label: How does it connect?
+      options: [Bluetooth, Wired, USB, HDMI or DisplayPort, Something else]
+    validations: { required: true }
+  - type: dropdown
+    attributes:
+      label: How well does it work?
+      options: [Perfectly, Mostly, Not at all]
+    validations: { required: true }
+  - type: textarea
+    attributes:
+      label: Anything else?
+      description: How many devices you shared to, sync settings that helped, or what went wrong.

@@ -2,7 +2,7 @@
 /// Bluetooth headset, so only the control thread calls it.
 namespace splitcast.devices
 
-@derive(Copy, Eq, Show) pub enum Kind { Bluetooth, Usb, Hdmi, Speakers, Headphones, Virtual, Other }
+@derive(Copy, Eq, Show) pub enum Kind { Bluetooth, BluetoothSpeaker, Headphones, UsbHeadphones, Usb, Hdmi, Speakers, Virtual, Other }
 
 @derive(Eq) pub struct Device {
     pub id: str
@@ -21,14 +21,14 @@ priv const ENDPOINT: str = "1DA5D803-D492-4EDD-8C23-E0C0FFEE7F0E"
 
 /// The device as one line of tab-separated text, for sending between threads.
 pub fn Device.line(d: Device) -> str {
-    let kind = match d.kind { .Bluetooth => "b", .Usb => "u", .Hdmi => "h", .Speakers => "s", .Headphones => "p", .Virtual => "v", .Other => "o" }
+    let kind = match d.kind { .Bluetooth => "b", .BluetoothSpeaker => "t", .UsbHeadphones => "w", .Usb => "u", .Hdmi => "h", .Speakers => "s", .Headphones => "p", .Virtual => "v", .Other => "o" }
     "${d.id}\t${d.name}\t${d.detail}\t$kind\t${d.call_only}\n"
 }
 
 pub fn Device.parse(line: str) -> Option<Device> {
     let f = line.split("\t")
     if f.len() < 5 { return .None }
-    let kind: Kind = match f[3] { "b" => .Bluetooth, "u" => .Usb, "h" => .Hdmi, "s" => .Speakers, "p" => .Headphones, "v" => .Virtual, _ => .Other }
+    let kind: Kind = match f[3] { "b" => .Bluetooth, "t" => .BluetoothSpeaker, "w" => .UsbHeadphones, "u" => .Usb, "h" => .Hdmi, "s" => .Speakers, "p" => .Headphones, "v" => .Virtual, _ => .Other }
     .Some(Device { id: f[0].clone(), name: f[1].clone(), detail: f[2].clone(), kind, call_only: f[4] == "true" })
 }
 
@@ -80,18 +80,26 @@ priv fn number(f: Finder, store: u64, set: str, pid: u32) -> u32 needs { std.Uns
     n
 }
 
-/// Sorts a device by how it is attached: `bus_name` is the Windows enumerator, `form` the form factor.
-pub fn kind_of(bus_name: str, form: u32, detail: str) -> Kind {
+/// Sorts a device by how it is attached and what shape it is. `route` is the Windows enumerator,
+/// `form` the form factor: 1 speakers, 3 headphones, 5 headset, 8 digital, 9 display.
+pub fn kind_of(route: str, form: u32, detail: str) -> Kind {
     let d = std.text.ascii_lower_str(detail)
-    if bus_name.starts_with("BTH") || bus_name == "INTELAUDIO_BT" || d.contains("bluetooth") { return .Bluetooth }
-    if bus_name == "ROOT" || bus_name == "SWD" || d.contains("virtual") || d.contains("fxsound") || d.contains("voicemeeter") {
+    let worn = form == 3 || form == 5
+    if route.starts_with("BTH") || d.contains("bluetooth") { return if form == 1 { .BluetoothSpeaker } else { .Bluetooth } }
+    if route == "ROOT" || route == "SWD" || d.contains("virtual") || d.contains("fxsound") || d.contains("voicemeeter") {
         return .Virtual
     }
     if form == 9 || form == 8 { return .Hdmi }
-    if bus_name == "USB" { return .Usb }
-    if form == 3 || form == 5 { return .Headphones }
+    if route == "USB" { return if worn { .UsbHeadphones } else { .Usb } }
+    if worn { return .Headphones }
     if form == 1 { .Speakers } else { .Other }
 }
+
+/// Something one person wears: earbuds, headphones, a neckband or a headset.
+pub fn Kind.worn(k: Kind) -> bool { k is .Bluetooth | .Headphones | .UsbHeadphones }
+
+/// The part of `s` before `mark`, or all of it.
+priv fn until(s: str, mark: str) -> str { s[0..s.find(mark) ?? s.len()].clone() }
 
 priv fn describe(f: Finder, dev: u64) -> Device needs { std.Unsafe, splitcast.sys.Com, splitcast.sys.Ole } {
     let _ = splitcast.sys.Com.call1(splitcast.sys.slot(dev, 5), dev, f.m + 160)
@@ -109,8 +117,9 @@ priv fn describe(f: Finder, dev: u64) -> Device needs { std.Unsafe, splitcast.sy
     splitcast.sys.release(ps)
     let kind = kind_of(bus_name, form, adapter)
     let call_only = std.text.ascii_lower_str(adapter).contains("hands-free") || std.text.ascii_lower_str(full).contains("hands-free")
-    // For a Bluetooth headset the product name is what people know it by.
-    let (name, detail) = if kind == .Bluetooth && !adapter.is_empty() { (adapter, short) } else if short.is_empty() { (full, adapter) } else { (short, adapter) }
+    // For anything with a brand on it, the product name is what people know it by.
+    let product = until(adapter, " Hands-Free")
+    let (name, detail) = if (kind is .Bluetooth | .BluetoothSpeaker | .UsbHeadphones | .Usb) && !adapter.is_empty() { (product, short) } else if short.is_empty() { (full, adapter) } else { (short, adapter) }
     Device { id, name, detail, kind, call_only }
 }
 
