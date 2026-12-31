@@ -2,7 +2,7 @@
   <a href="https://github.com/23f3003492/splitcast/releases/latest"><img src="docs/cover-266kb.webp" alt="Splitcast. Share the sound. Not the earbud. Only 266 KB."></a>
 </p>
 
-<p align="center"><b>English</b> · <a href="docs/README.es.md">Español</a> · <a href="docs/README.pt-BR.md">Português</a> · <a href="docs/README.fr.md">Français</a> · <a href="docs/README.de.md">Deutsch</a> · <a href="docs/README.tr.md">Türkçe</a> · <a href="docs/README.hi.md">हिन्दी</a> · <a href="docs/README.zh-CN.md">简体中文</a></p>
+<p align="center"><b>English</b> · <a href="docs/README.es.md">Español</a> · <a href="docs/README.pt-BR.md">Português</a> · <a href="docs/README.fr.md">Français</a> · <a href="docs/README.de.md">Deutsch</a> · <a href="docs/README.tr.md">Türkçe</a> · <a href="docs/README.hi.md">हिन्दी</a> · <a href="docs/README.id.md">Bahasa Indonesia</a> · <a href="docs/README.zh-CN.md">简体中文</a></p>
 
 <p align="center">
   <b>Play your PC's sound on up to eight headphones at once, with an app smaller than your selfie.</b>
