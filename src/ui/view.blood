@@ -443,7 +443,7 @@ priv fn share(a: splitcast.model.App, mut s: Screen, p: splitcast.paint.Painter,
     }
 }
 
-pub const VERSION: str = "0.4.0"
+pub const VERSION: str = "0.4.1"
 
 /// Everything someone can change, in plain words and three groups.
 priv fn settings(a: splitcast.model.App, mut s: Screen, p: splitcast.paint.Painter, t: splitcast.paint.Theme) needs { std.Unsafe, splitcast.sys.Com } {

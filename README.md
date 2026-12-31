@@ -36,7 +36,7 @@ Splitcast plays to both. Or all eight.
 
 👀 &nbsp;**See who's listening.** Everyone hearing it lights up.
 
-🪶 &nbsp;**Tiny.** About 240 KB. Free, no account, works offline.
+🪶 &nbsp;**Tiny.** About 265 KB. Free, no account, works offline.
 
 <br clear="right">
 
@@ -136,7 +136,7 @@ Still stuck? [Report a problem](https://github.com/23f3003492/splitcast/issues/n
 | Devices at once | **8** | [2][le] | Not stated | [3 in Banana][banana] |
 | Keeps devices in time | ✅ | Not stated | ❌ | Not checked |
 | Ready without a restart | ✅ | ✅ | ✅ | ❌ [needs one][manual] |
-| Download | **130 KB** | Built in | 51 MB | 44 MB |
+| Download | **144 KB** | Built in | 51 MB | 44 MB |
 
 <sub>Download sizes published on 31 December 2026. Something out of date? Please open an issue.</sub>
 

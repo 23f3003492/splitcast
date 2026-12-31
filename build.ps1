@@ -8,7 +8,7 @@
 .PARAMETER MaxKB
     Fail if the app grows past this size.
 #>
-param([switch]$Test, [switch]$Package, [int]$MaxKB = 250)
+param([switch]$Test, [switch]$Package, [int]$MaxKB = 275)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 

@@ -1,6 +1,6 @@
 """Draws the Splitcast mark, one line in and two out: assets/splitcast.ico, .png and .svg.
 
-Needs Pillow, and only to change the icon. Images are stored with small palettes to keep the app small.
+Needs Pillow, and only to change the icon.
 """
 import io, pathlib, struct
 from PIL import Image, ImageDraw
@@ -24,11 +24,18 @@ def draw(size):
     for x, y in (up, down): d.ellipse((x - r, y - r, x + r, y + r), fill=DOT)
     return im.resize((size, size), Image.LANCZOS)
 
-def png(im):
-    b = io.BytesIO(); im.quantize(48, method=Image.Quantize.FASTOCTREE).save(b, "PNG", optimize=True); return b.getvalue()
+def image(im):
+    """The standard forms every Windows program can read: plain 32-bit bitmaps, and PNG for the largest."""
+    n = im.width
+    if n == 256:
+        b = io.BytesIO(); im.save(b, "PNG", optimize=True); return b.getvalue()
+    rows = [im.crop((0, y, n, y + 1)).tobytes("raw", "BGRA") for y in reversed(range(n))]
+    mask = b"".join(sum((im.getpixel((x, y))[3] < 128) << (n - 1 - x) for x in range(n)).to_bytes((n + 7) // 8, "big").ljust((n + 31) // 32 * 4, b"\0") if n % 8 == 0
+                    else bytes((n + 31) // 32 * 4) for y in reversed(range(n)))
+    return struct.pack("<IiiHHIIiiII", 40, n, n * 2, 1, 32, 0, 0, 0, 0, 0, 0) + b"".join(rows) + mask
 
 sizes = [16, 24, 32, 48, 256]
-blobs = [png(draw(n)) for n in sizes]
+blobs = [image(draw(n)) for n in sizes]
 head, at = struct.pack("<HHH", 0, 1, len(sizes)), 6 + 16 * len(sizes)
 for n, b in zip(sizes, blobs):
     head += struct.pack("<BBBBHHII", n % 256, n % 256, 0, 0, 1, 32, len(b), at); at += len(b)

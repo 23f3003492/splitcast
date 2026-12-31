@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+- The app icon is stored in the standard Windows format, so browsers and other apps can show it.
+
 ## 0.4.0
 
 - **Fixed a card whose controls did nothing.** If an audio enhancer such as FxSound plays into your headphones, they
