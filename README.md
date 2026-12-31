@@ -136,7 +136,7 @@ Still stuck? [Report a problem](https://github.com/23f3003492/splitcast/issues/n
 | Devices at once | **8** | [2][le] | Not stated | [3 in Banana][banana] |
 | Keeps devices in time | ✅ | Not stated | ❌ | Not checked |
 | Ready without a restart | ✅ | ✅ | ✅ | ❌ [needs one][manual] |
-| Download | **132 KB** | Built in | 51 MB | 44 MB |
+| Download | **130 KB** | Built in | 51 MB | 44 MB |
 
 <sub>Download sizes published on 31 December 2026. Something out of date? Please open an issue.</sub>
 
