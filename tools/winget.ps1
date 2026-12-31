@@ -17,7 +17,7 @@ if ($hash.Length -ne 64) { throw 'The release has no checksum for splitcast.exe.
 $folder = Join-Path (Split-Path $PSScriptRoot) "build\winget\manifests\s\Splitcast\Splitcast\$Version"
 New-Item -ItemType Directory -Force $folder | Out-Null
 function Write-Manifest([string]$name, [string]$kind, [string]$body) {
-    $text = "# yaml-language-server: `$schema=https://aka.ms/winget-manifest.$kind.1.10.0.schema.json`n`nPackageIdentifier: $id`nPackageVersion: $Version`n$body`nManifestType: $kind`nManifestVersion: 1.10.0`n"
+    $text = "# yaml-language-server: `$schema=https://aka.ms/winget-manifest.$kind.1.28.0.schema.json`n`nPackageIdentifier: $id`nPackageVersion: $Version`n$body`nManifestType: $kind`nManifestVersion: 1.28.0`n"
     [IO.File]::WriteAllText((Join-Path $folder $name), $text.Replace("`r`n", "`n"))
 }
 
