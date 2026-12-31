@@ -34,12 +34,12 @@ def banner(dark, light):
     for g in ((200, 60, 620, (44, 84, 210), 150), (1500, 940, 640, (18, 170, 142), 130), (1900, 100, 380, (70, 60, 170), 90)): glow(b, *g)
     place(b, window(light, .86), 1400, 130); place(b, window(dark, .92), 1010, 70)
     d = ImageDraw.Draw(b)
-    mark = Image.open(ROOT / "assets/splitcast.png").resize((104, 104), Image.LANCZOS); b.paste(mark, (120, 196), mark)
-    d.text((248, 248), "Splitcast", font=font(64, 600), fill=(245, 247, 250), anchor="lm")
-    d.text((116, 352), "One PC.", font=font(104, 700), fill=(245, 247, 250))
-    d.text((116, 470), "Everyone's", font=font(104, 700), fill=(92, 230, 194))
-    d.text((116, 588), "headphones.", font=font(104, 700), fill=(92, 230, 194))
-    d.text((120, 752), "Bluetooth, wired and USB. All at once, all in time.", font=font(34, 400), fill=(170, 180, 194))
+    mark = Image.open(ROOT / "assets/splitcast.png").resize((104, 104), Image.LANCZOS); b.paste(mark, (120, 150), mark)
+    d.text((248, 202), "Splitcast", font=font(64, 600), fill=(245, 247, 250), anchor="lm")
+    d.text((116, 330), "Share the", font=font(104, 700), fill=(245, 247, 250))
+    d.text((116, 444), "sound.", font=font(104, 700), fill=(245, 247, 250))
+    d.text((116, 574), "Not the", font=font(104, 700), fill=(92, 230, 194))
+    d.text((116, 688), "earbud.", font=font(104, 700), fill=(92, 230, 194))
     b.save(ROOT / "docs/banner.png", optimize=True)
 
 def demo(folder):

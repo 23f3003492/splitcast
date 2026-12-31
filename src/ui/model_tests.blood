@@ -137,12 +137,17 @@ test "headphones an enhancer already plays to are never fed twice" {
     let _ = a.settle()
     a.opened(a.rows[1].token, true)
     a.opened(a.rows[2].token, true)
+    a.host_kind = .Virtual
     a.feeds(["buds"])
+    assert !a.shown(1) && a.front() == .Some(1)
     let asks = a.settle()
     assert asks.len() == 1 && a.rows[1].slot == 0 && a.rows[2].link == .Live
     assert a.picked() == 1 && !a.missing()
+    // Silence is no news; a different device is.
     a.feeds([])
-    assert a.settle().len() == 1 && a.rows[1].link == .Opening
+    assert a.settle().len() == 0
+    a.feeds(["cans"])
+    assert a.settle().len() == 2 && a.rows[1].link == .Opening
 }
 
 test "choices made in settings are kept and respected" {

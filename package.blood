@@ -1,7 +1,7 @@
 /// Splitcast: one PC, every pair of headphones.
 Package {
     name: "splitcast"
-    version: "0.3.0"
+    version: "0.4.0"
     src: "src"
     entry: "splitcast.main"
     windows: Windows {

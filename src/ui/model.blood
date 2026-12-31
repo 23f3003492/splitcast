@@ -84,10 +84,17 @@ pub fn App.new() -> App {
 }
 
 /// Rows worth showing: connected or expected back, and not the device Windows already plays through.
-pub fn App.shown(a: App, i: u64) -> bool { (a.rows[i].present || a.rows[i].away) && a.rows[i].id != a.host }
+pub fn App.shown(a: App, i: u64) -> bool { (a.rows[i].present || a.rows[i].away) && a.rows[i].id != a.host && !a.rows[i].fed }
 
-/// Whether this device should be shared to: picked, and not already hearing it.
-pub fn App.wanted(a: App, i: u64) -> bool { a.shown(i) && a.rows[i].on && !a.rows[i].fed }
+/// Whether this device should be shared to.
+pub fn App.wanted(a: App, i: u64) -> bool { a.shown(i) && a.rows[i].on }
+
+/// The device an audio enhancer is really playing to, which then stands in for "This PC": its
+/// volume and mute are the ones Windows controls.
+pub fn App.front(a: App) -> Option<u64> {
+    for i in 0..a.rows.len() { if a.rows[i].fed && a.rows[i].present { return .Some(i) } }
+    .None
+}
 
 pub fn App.has_headphones(a: App) -> bool {
     for i in 0..a.rows.len() { if a.shown(i) && a.rows[i].kind.worn() { return true } }
@@ -187,8 +194,10 @@ pub fn App.settle(mut a: App) -> Vec<Ask> {
     asks
 }
 
-/// Notes which devices already get the sound another way.
+/// Notes which devices already get the sound through an audio enhancer. Enhancers let go of the
+/// device in silence, so an empty list means "no news", not "nobody".
 pub fn App.feeds(mut a: App, ids: [str]) {
+    if ids.len() == 0 && a.host_kind == .Virtual { return }
     for r in mut a.rows {
         r.fed = false
         for id in ids { if r.id == id { r.fed = true } }

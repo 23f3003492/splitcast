@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+- **Fixed a card whose controls did nothing.** If an audio enhancer such as FxSound plays into your headphones, they
+  now take the place of "This PC", with a volume and switch that work.
+- **Simpler settings.** Three short groups in plain words, with a link to report a problem.
+- Works with more sound drivers, including ones that can't signal when sound arrives.
+- Clearer messages when nobody else is listening yet.
+
 ## 0.3.0
 
 - **See who is listening.** Everyone hearing the sound right now gets a glowing card, moving bars and

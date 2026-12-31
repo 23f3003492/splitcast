@@ -458,6 +458,7 @@ priv fn press(mut win: Win, spot: splitcast.view.Spot) needs { std.Unsafe, split
             }
             save(win)
         }
+        .Report => splitcast.sys.open_uri("https://github.com/23f3003492/splitcast/issues/new/choose")
         .Updates => splitcast.sys.open_uri("https://github.com/23f3003492/splitcast/releases/latest")
         .Hide => tuck(mut win)
         .Close => leave(mut win)

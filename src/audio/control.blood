@@ -54,7 +54,19 @@ priv fn run(window: u64) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.C
                     mics = f.mics()
                 }
                 head.push("\t${f.on_call(mics)}")
-                for d in f.already_fed(list, host) { head.push("\t$d") }
+                let fed = f.already_fed(list, host)
+                if id == splitcast.sys.C_SCAN && fed.len() == 0 && enhanced(list, host) {
+                    // An enhancer shows where it plays only while something plays to it.
+                    let (c, s, _) = f.open(host, false, 0)
+                    for _ in 0..12u64 {
+                        if fed.len() == 0 {
+                            splitcast.sys.Kernel.sleep(100)
+                            fed = f.already_fed(list, host)
+                        }
+                    }
+                    splitcast.devices.close(c, s)
+                }
+                for d in fed { head.push("\t$d") }
                 head.push("\n")
                 if id == splitcast.sys.C_SCAN || head != seen {
                     seen = head.clone()
@@ -101,6 +113,11 @@ priv fn run(window: u64) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.C
     while splitcast.sys.Threads.peek(m, 0, splitcast.sys.C_DONE, splitcast.sys.C_DONE, 1) != 0 { close(splitcast.sys.r64(m + 24)) }
 }
 
+priv fn enhanced(list: Vec<splitcast.devices.Device>, host: str) -> bool {
+    for d in list { if d.id == host && d.kind == .Virtual { return true } }
+    false
+}
+
 priv fn close(stream: u64) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com } {
     splitcast.devices.close(splitcast.sys.r64(stream), splitcast.sys.r64(stream + 8))
     splitcast.devices.close(splitcast.sys.r64(stream + 16), splitcast.sys.r64(stream + 24))
@@ -110,6 +127,12 @@ priv fn close(stream: u64) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys
 priv fn open_source(f: splitcast.devices.Finder, host: str, event: u64) -> u64 needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com } {
     let (c2, s2, n2) = f.open(host, false, 0)
     let (c, s, _) = f.open(host, true, event)
+    if c == 0 {
+        // Some drivers can't signal a recording; the audio thread then wakes on its own timer.
+        let plain = f.open(host, true, 0)
+        c = plain.0
+        s = plain.1
+    }
     if c == 0 {
         splitcast.devices.close(c2, s2)
         return 0
