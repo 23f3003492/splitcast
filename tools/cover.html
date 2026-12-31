@@ -1,27 +1,17 @@
 <!doctype html>
-<!-- The README cover and link preview. Run tools/make_cover.sh after changing it. -->
+<!-- The README cover and link preview: text over a Blender render (cover-scene.jpg). Run tools/make_cover.sh after changing it. -->
 <meta charset="utf-8">
 <style>
   html, body { margin: 0; background: transparent; }
-  #c { position: relative; width: 1920px; height: 1000px; overflow: hidden; border-radius: 36px; background: #62eec8; color: #04211a; font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; }
-  /* Sound leaving the app, in the background's own colour family. */
-  .ring { position: absolute; left: 1506px; top: 470px; border-radius: 50%; transform: translate(-50%, -50%); }
-  #brand { position: absolute; left: 112px; top: 104px; display: flex; align-items: center; gap: 22px; font-size: 44px; font-weight: 700; letter-spacing: -.01em; }
-  #brand img { width: 72px; height: 72px; }
-  h1 { position: absolute; left: 106px; top: 296px; margin: 0; font-size: 126px; line-height: 1.02; font-weight: 700; letter-spacing: -.03em; white-space: nowrap; }
-  h1 span { color: #05624c; }
-  #row { position: absolute; left: 112px; top: 644px; display: flex; align-items: center; gap: 32px; }
-  #size { background: #04211a; color: #62eec8; font-size: 48px; font-weight: 700; letter-spacing: -.01em; padding: 18px 38px 22px; border-radius: 48px; white-space: nowrap; }
-  #what { font-size: 34px; line-height: 1.3; font-weight: 600; color: #0b3b30; }
-  #app { position: absolute; left: 1206px; top: 96px; width: 600px; filter: drop-shadow(0 40px 60px rgba(2, 48, 37, .45)); }
+  #c { position: relative; width: 1920px; height: 1000px; overflow: hidden; border-radius: 36px; background: url(cover-scene.jpg); color: #fff8ee; font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+  #brand { position: absolute; left: 104px; top: 84px; display: flex; align-items: center; gap: 18px; font-size: 40px; font-weight: 700; }
+  #brand img { width: 64px; height: 64px; }
+  h1 { position: absolute; left: 98px; top: 196px; margin: 0; font-size: 112px; line-height: 1.02; font-weight: 700; letter-spacing: -.035em; white-space: nowrap; }
+  #size { position: absolute; left: 104px; top: 462px; background: #fff8ee; color: #0d3536; font-size: 42px; font-weight: 700; padding: 12px 32px 16px; border-radius: 40px; white-space: nowrap; }
 </style>
 <div id="c">
-  <div class="ring" style="width:2300px;height:2300px;background:#5be6c0"></div>
-  <div class="ring" style="width:1720px;height:1720px;background:#50dab4"></div>
-  <div class="ring" style="width:1200px;height:1200px;background:#43caa5"></div>
-  <img id="app" src="../docs/app.png">
   <div id="brand"><img src="../assets/splitcast.svg">Splitcast</div>
-  <h1>Share the sound.<br><span>Not the earbud.</span></h1>
-  <div id="row"><div id="size">Under 300 KB</div><div id="what">One PC, up to 8 headphones.<br>Nothing to install.</div></div>
+  <h1>Share the sound.<br>Not the earbud.</h1>
+  <div id="size">Under 300 KB</div>
 </div>
 <script>if (location.hash === "#social") { c.style.borderRadius = 0; c.style.height = "960px"; }</script>
