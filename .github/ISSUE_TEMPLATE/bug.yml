@@ -14,5 +14,12 @@ body:
   - type: input
     attributes:
       label: Splitcast and Windows versions
-      placeholder: Splitcast 0.2.0, Windows 11 25H2
+      placeholder: Splitcast 0.4.2, Windows 11 25H2
     validations: { required: true }
+  - type: checkboxes
+    attributes:
+      label: Were any of these running?
+      options:
+        - label: A sound enhancer, such as FxSound
+        - label: A call, or a website using the microphone
+        - label: Another app that copies sound between devices
