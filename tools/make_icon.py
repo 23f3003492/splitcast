@@ -1,0 +1,39 @@
+"""Draws the Splitcast mark, one line in and two out: assets/splitcast.ico, .png and .svg.
+
+Needs Pillow, and only to change the icon. Images are stored with small palettes to keep the app small.
+"""
+import io, pathlib, struct
+from PIL import Image, ImageDraw
+
+OUT = pathlib.Path(__file__).resolve().parent.parent / "assets"
+TOP, END, LINE, DOT = (0x1B, 0x22, 0x2E), (0x0A, 0x0C, 0x11), (0xF5, 0xF7, 0xFA), (0x5C, 0xE6, 0xC2)
+
+def draw(size):
+    s = 1024
+    tile = Image.new("RGB", (1, s))
+    for y in range(s): tile.putpixel((0, y), tuple(round(a + (b - a) * y / s) for a, b in zip(TOP, END)))
+    mask = Image.new("L", (s, s), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, s - 1, s - 1), 232, fill=255)
+    im = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    im.paste(tile.resize((s, s)), (0, 0), mask)
+    d = ImageDraw.Draw(im)
+    w, r = (112, 128) if size <= 24 else (76, 100)
+    a, b, up, down = (200, 512), (440, 512), (736, 280), (736, 744)
+    for p, q in ((a, b), (b, up), (b, down)): d.line((p, q), fill=LINE, width=w)
+    for x, y in (a, b): d.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill=LINE)
+    for x, y in (up, down): d.ellipse((x - r, y - r, x + r, y + r), fill=DOT)
+    return im.resize((size, size), Image.LANCZOS)
+
+def png(im):
+    b = io.BytesIO(); im.quantize(48, method=Image.Quantize.FASTOCTREE).save(b, "PNG", optimize=True); return b.getvalue()
+
+sizes = [16, 24, 32, 48, 256]
+blobs = [png(draw(n)) for n in sizes]
+head, at = struct.pack("<HHH", 0, 1, len(sizes)), 6 + 16 * len(sizes)
+for n, b in zip(sizes, blobs):
+    head += struct.pack("<BBBBHHII", n % 256, n % 256, 0, 0, 1, 32, len(b), at); at += len(b)
+(OUT / "splitcast.ico").write_bytes(head + b"".join(blobs))
+draw(512).save(OUT / "splitcast.png", optimize=True)
+(OUT / "splitcast.svg").write_text('''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#1b222e"/><stop offset="1" stop-color="#0a0c11"/></linearGradient></defs><rect width="1024" height="1024" rx="232" fill="url(#g)"/><path d="M200 512h240l296-232M440 512l296 232" fill="none" stroke="#f5f7fa" stroke-width="76" stroke-linecap="round" stroke-linejoin="round"/><g fill="#5ce6c2"><circle cx="736" cy="280" r="100"/><circle cx="736" cy="744" r="100"/></g></svg>
+''', encoding="utf8")
+print("icon", at, "bytes")

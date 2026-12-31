@@ -1,0 +1,211 @@
+/// Finding, opening and closing audio devices. Everything here can block for a second on a slow
+/// Bluetooth headset, so only the control thread calls it.
+namespace splitcast.devices
+
+@derive(Copy, Eq, Show) pub enum Kind { Bluetooth, Usb, Hdmi, Speakers, Headphones, Virtual, Other }
+
+@derive(Eq) pub struct Device {
+    pub id: str
+    pub name: str
+    /// The adapter or product behind it, such as "Realtek(R) Audio".
+    pub detail: str
+    pub kind: Kind
+    /// True for the low-quality "hands-free" side of a Bluetooth headset.
+    pub call_only: bool
+}
+
+// Property sets.
+priv const DEVICE: str = "A45C254E-DF1C-4EFD-8020-67D146A850E0"
+priv const ADAPTER: str = "026E516E-B814-414B-83CD-856D6FEF4822"
+priv const ENDPOINT: str = "1DA5D803-D492-4EDD-8C23-E0C0FFEE7F0E"
+
+/// The device as one line of tab-separated text, for sending between threads.
+pub fn Device.line(d: Device) -> str {
+    let kind = match d.kind { .Bluetooth => "b", .Usb => "u", .Hdmi => "h", .Speakers => "s", .Headphones => "p", .Virtual => "v", .Other => "o" }
+    "${d.id}\t${d.name}\t${d.detail}\t$kind\t${d.call_only}\n"
+}
+
+pub fn Device.parse(line: str) -> Option<Device> {
+    let f = line.split("\t")
+    if f.len() < 5 { return .None }
+    let kind: Kind = match f[3] { "b" => .Bluetooth, "u" => .Usb, "h" => .Hdmi, "s" => .Speakers, "p" => .Headphones, "v" => .Virtual, _ => .Other }
+    .Some(Device { id: f[0].clone(), name: f[1].clone(), detail: f[2].clone(), kind, call_only: f[4] == "true" })
+}
+
+pub struct Finder { priv en: u64, priv m: u64 }
+
+pub fn Finder.new() -> Finder needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.Ole } fails { NotFound } {
+    let m = splitcast.sys.alloc(512)
+    let clsid = splitcast.sys.guid(m, "BCDE0395-E52F-467C-8E3D-C4579291692E")
+    let iid = splitcast.sys.guid(m + 16, "A95664D2-9614-4F35-A746-DE8DB63617E6")
+    if splitcast.sys.Ole.co_create(clsid, 0, 23, iid, m + 64) < 0 { fail NotFound {} }
+    let en = splitcast.sys.r64(m + 64)
+    // m+16: IAudioClient, m+32: render, m+48: capture, m+80: endpoint volume.
+    let _ = splitcast.sys.guid(m + 16, "1CB9AD4C-DBFA-4C32-B178-C2F568A703B2")
+    let _ = splitcast.sys.guid(m + 32, "F294ACFC-3146-4483-A7BF-ADDCA7C260E2")
+    let _ = splitcast.sys.guid(m + 48, "C8ADBD64-E71E-48A0-A4DE-185C395CD317")
+    let _ = splitcast.sys.guid(m + 80, "5CDF2C82-841E-4546-9722-0CF74078229A")
+    // WAVEFORMATEX at m+96: 32-bit float stereo at 48 kHz, for every device.
+    splitcast.sys.w16(m + 96, 3)
+    splitcast.sys.w16(m + 98, 2)
+    splitcast.sys.w32(m + 100, 48_000)
+    splitcast.sys.w32(m + 104, 384_000)
+    splitcast.sys.w16(m + 108, 8)
+    splitcast.sys.w16(m + 110, 32)
+    Finder { en, m }
+}
+
+/// A string property of a device, or "" when it has none.
+priv fn prop(f: Finder, store: u64, set: str, pid: u32) -> str needs { std.Unsafe, splitcast.sys.Com, splitcast.sys.Ole } {
+    let key = splitcast.sys.guid(f.m + 192, set)
+    splitcast.sys.w32(f.m + 208, pid)
+    let v = f.m + 224
+    splitcast.sys.w64(v, 0)
+    splitcast.sys.w64(v + 8, 0)
+    if splitcast.sys.Com.call2(splitcast.sys.slot(store, 5), store, key, v) < 0 { return "" }
+    let s = if splitcast.sys.r16(v) == 31 { splitcast.sys.read_wstr(splitcast.sys.r64(v + 8)) } else { "" }
+    let _ = splitcast.sys.Ole.prop_clear(v)
+    s
+}
+
+priv fn number(f: Finder, store: u64, set: str, pid: u32) -> u32 needs { std.Unsafe, splitcast.sys.Com, splitcast.sys.Ole } {
+    let key = splitcast.sys.guid(f.m + 192, set)
+    splitcast.sys.w32(f.m + 208, pid)
+    let v = f.m + 224
+    splitcast.sys.w64(v, 0)
+    splitcast.sys.w64(v + 8, 0)
+    if splitcast.sys.Com.call2(splitcast.sys.slot(store, 5), store, key, v) < 0 { return 0xFFFF }
+    let n = splitcast.sys.r32(v + 8)
+    let _ = splitcast.sys.Ole.prop_clear(v)
+    n
+}
+
+/// Sorts a device by how it is attached: `bus_name` is the Windows enumerator, `form` the form factor.
+pub fn kind_of(bus_name: str, form: u32, detail: str) -> Kind {
+    let d = std.text.ascii_lower_str(detail)
+    if bus_name.starts_with("BTH") || bus_name == "INTELAUDIO_BT" || d.contains("bluetooth") { return .Bluetooth }
+    if bus_name == "ROOT" || bus_name == "SWD" || d.contains("virtual") || d.contains("fxsound") || d.contains("voicemeeter") {
+        return .Virtual
+    }
+    if form == 9 || form == 8 { return .Hdmi }
+    if bus_name == "USB" { return .Usb }
+    if form == 3 || form == 5 { return .Headphones }
+    if form == 1 { .Speakers } else { .Other }
+}
+
+priv fn describe(f: Finder, dev: u64) -> Device needs { std.Unsafe, splitcast.sys.Com, splitcast.sys.Ole } {
+    let _ = splitcast.sys.Com.call1(splitcast.sys.slot(dev, 5), dev, f.m + 160)
+    let id = splitcast.sys.read_wstr(splitcast.sys.r64(f.m + 160))
+    splitcast.sys.Ole.co_free(splitcast.sys.r64(f.m + 160))
+    if splitcast.sys.Com.call2(splitcast.sys.slot(dev, 4), dev, 0, f.m + 168) < 0 {
+        return Device { id, name: "Audio device", detail: "", kind: .Other, call_only: false }
+    }
+    let ps = splitcast.sys.r64(f.m + 168)
+    let full = prop(f, ps, DEVICE, 14)
+    let short = prop(f, ps, DEVICE, 2)
+    let adapter = prop(f, ps, ADAPTER, 2)
+    let bus_name = prop(f, ps, DEVICE, 24)
+    let form = number(f, ps, ENDPOINT, 0)
+    splitcast.sys.release(ps)
+    let kind = kind_of(bus_name, form, adapter)
+    let call_only = std.text.ascii_lower_str(adapter).contains("hands-free") || std.text.ascii_lower_str(full).contains("hands-free")
+    // For a Bluetooth headset the product name is what people know it by.
+    let (name, detail) = if kind == .Bluetooth && !adapter.is_empty() { (adapter, short) } else if short.is_empty() { (full, adapter) } else { (short, adapter) }
+    Device { id, name, detail, kind, call_only }
+}
+
+/// Every device that can play right now.
+pub fn Finder.list(f: Finder) -> Vec<Device> needs { std.Unsafe, splitcast.sys.Com, splitcast.sys.Ole } {
+    let found: Vec<Device> = []
+    if splitcast.sys.Com.call3(splitcast.sys.slot(f.en, 3), f.en, 0, 1, f.m + 64) < 0 { return found }
+    let col = splitcast.sys.r64(f.m + 64)
+    let _ = splitcast.sys.Com.call1(splitcast.sys.slot(col, 3), col, f.m + 72)
+    for i in 0..splitcast.sys.r32(f.m + 72).to_u64() {
+        if splitcast.sys.Com.call2(splitcast.sys.slot(col, 4), col, i, f.m + 152) < 0 { continue }
+        let dev = splitcast.sys.r64(f.m + 152)
+        found.push(describe(f, dev))
+        splitcast.sys.release(dev)
+    }
+    splitcast.sys.release(col)
+    found
+}
+
+/// The device Windows is playing through, or "".
+pub fn Finder.default_id(f: Finder) -> str needs { std.Unsafe, splitcast.sys.Com, splitcast.sys.Ole } {
+    if splitcast.sys.Com.call3(splitcast.sys.slot(f.en, 4), f.en, 0, 1, f.m + 152) < 0 { return "" }
+    let dev = splitcast.sys.r64(f.m + 152)
+    let _ = splitcast.sys.Com.call1(splitcast.sys.slot(dev, 5), dev, f.m + 160)
+    let id = splitcast.sys.read_wstr(splitcast.sys.r64(f.m + 160))
+    splitcast.sys.Ole.co_free(splitcast.sys.r64(f.m + 160))
+    splitcast.sys.release(dev)
+    id
+}
+
+priv fn device(f: Finder, id: str) -> u64 needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com } {
+    let w = splitcast.sys.wstr(id)
+    let hr = splitcast.sys.Com.call2(splitcast.sys.slot(f.en, 5), f.en, w, f.m + 152)
+    splitcast.sys.free(w)
+    if hr < 0 { 0 } else { splitcast.sys.r64(f.m + 152) }
+}
+
+/// A started shared-mode stream as (client, service, buffer frames); zeros if it can't open.
+pub fn Finder.open(f: Finder, id: str, loopback: bool, event: u64) -> (u64, u64, u64) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com } {
+    let dev = device(f, id)
+    if dev == 0 { return (0, 0, 0) }
+    let hr = splitcast.sys.Com.call4(splitcast.sys.slot(dev, 3), dev, f.m + 16, 23, 0, f.m + 176)
+    splitcast.sys.release(dev)
+    if hr < 0 { return (0, 0, 0) }
+    let client = splitcast.sys.r64(f.m + 176)
+    // Let Windows convert to the device's own format, at its better quality setting.
+    let flags: u64 = 0x8800_0000 + if loopback { 0x0002_0000u64 } else { 0 } + if event != 0 { 0x0004_0000u64 } else { 0 }
+    let ok = splitcast.sys.Com.call6(splitcast.sys.slot(client, 3), client, 0, flags, 1_000_000, 0, f.m + 96, 0) >= 0
+        && (event == 0 || splitcast.sys.Com.call1(splitcast.sys.slot(client, 13), client, event) >= 0)
+        && splitcast.sys.Com.call1(splitcast.sys.slot(client, 4), client, f.m + 184) >= 0
+        && splitcast.sys.Com.call2(splitcast.sys.slot(client, 14), client, if loopback { f.m + 48 } else { f.m + 32 }, f.m + 176) >= 0
+    if !ok {
+        splitcast.sys.release(client)
+        return (0, 0, 0)
+    }
+    let service = splitcast.sys.r64(f.m + 176)
+    let frames = splitcast.sys.r32(f.m + 184).to_u64()
+    if splitcast.sys.Com.call0(splitcast.sys.slot(client, 10), client) < 0 {
+        splitcast.sys.release(service)
+        splitcast.sys.release(client)
+        return (0, 0, 0)
+    }
+    (client, service, frames)
+}
+
+pub fn close(client: u64, service: u64) needs { std.Unsafe, splitcast.sys.Com } {
+    if client == 0 { return }
+    let _ = splitcast.sys.Com.call0(splitcast.sys.slot(client, 11), client)
+    splitcast.sys.release(service)
+    splitcast.sys.release(client)
+}
+
+priv fn endpoint_volume(f: Finder, id: str) -> u64 needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com } {
+    let dev = device(f, id)
+    if dev == 0 { return 0 }
+    let hr = splitcast.sys.Com.call4(splitcast.sys.slot(dev, 3), dev, f.m + 80, 23, 0, f.m + 176)
+    splitcast.sys.release(dev)
+    if hr < 0 { 0 } else { splitcast.sys.r64(f.m + 176) }
+}
+
+/// The Windows volume (0 to 1) and mute of a device.
+pub fn Finder.volume(f: Finder, id: str) -> (f32, bool) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com } {
+    let v = endpoint_volume(f, id)
+    if v == 0 { return (1.0, false) }
+    let _ = splitcast.sys.Com.call1(splitcast.sys.slot(v, 9), v, f.m + 176)
+    let _ = splitcast.sys.Com.call1(splitcast.sys.slot(v, 15), v, f.m + 184)
+    let r = (splitcast.sys.rf(f.m + 176), splitcast.sys.r32(f.m + 184) != 0)
+    splitcast.sys.release(v)
+    r
+}
+
+pub fn Finder.set_volume(f: Finder, id: str, level: f32, muted: bool) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com } {
+    let v = endpoint_volume(f, id)
+    if v == 0 { return }
+    let _ = splitcast.sys.Com.call_f1(splitcast.sys.slot(v, 7), v, level, 0)
+    let _ = splitcast.sys.Com.call2(splitcast.sys.slot(v, 14), v, if muted { 1 } else { 0 }, 0)
+    splitcast.sys.release(v)
+}

@@ -1,0 +1,96 @@
+/// Splitcast: one PC, every pair of headphones.
+Package {
+    name: "splitcast"
+    version: "0.1.0"
+    src: "src"
+    entry: "splitcast.main"
+    windows: Windows {
+        icon: "assets/splitcast.ico"
+        product: "Splitcast"
+        description: "Splitcast"
+        company: "Splitcast contributors"
+        copyright: "MIT licensed"
+    }
+    ffi: Ffi {
+        symbols: [
+            "@indirect",
+            "AppendMenuW",
+            "AvSetMmThreadCharacteristicsW",
+            "CloseHandle",
+            "CoCreateInstance",
+            "CoInitializeEx",
+            "CoTaskMemFree",
+            "CreateDirectoryW",
+            "CreateEventW",
+            "CreateFileW",
+            "CreateMutexW",
+            "CreatePopupMenu",
+            "CreateThread",
+            "CreateWindowExW",
+            "D2D1CreateFactory",
+            "DefWindowProcW",
+            "DestroyMenu",
+            "DestroyWindow",
+            "DispatchMessageW",
+            "DwmExtendFrameIntoClientArea",
+            "DwmSetWindowAttribute",
+            "DWriteCreateFactory",
+            "FindWindowW",
+            "GetClientRect",
+            "GetCommandLineW",
+            "GetCurrentThreadId",
+            "GetCursorPos",
+            "GetDpiForSystem",
+            "GetDpiForWindow",
+            "GetEnvironmentVariableW",
+            "GetFileAttributesW",
+            "GetKeyState",
+            "GetLastError",
+            "GetMessageW",
+            "GetModuleHandleW",
+            "GetProcessHeap",
+            "GetWindowRect",
+            "HeapAlloc",
+            "HeapFree",
+            "InvalidateRect",
+            "IsIconic",
+            "IsWindowVisible",
+            "KillTimer",
+            "LoadCursorW",
+            "LoadIconW",
+            "MsgWaitForMultipleObjectsEx",
+            "PeekMessageW",
+            "PostMessageW",
+            "PostQuitMessage",
+            "PostThreadMessageW",
+            "PropVariantClear",
+            "QueryPerformanceCounter",
+            "QueryPerformanceFrequency",
+            "ReadFile",
+            "RegGetValueW",
+            "RegisterClassExW",
+            "RegisterDeviceNotificationW",
+            "RegisterWindowMessageW",
+            "ReleaseCapture",
+            "SetCapture",
+            "SetForegroundWindow",
+            "SetMenuDefaultItem",
+            "SetTimer",
+            "SetWindowPos",
+            "Shell_NotifyIconW",
+            "ShellExecuteW",
+            "ShowWindow",
+            "Sleep",
+            "splitcast_audio",
+            "splitcast_control",
+            "splitcast_window",
+            "SystemParametersInfoW",
+            "TrackMouseEvent",
+            "TrackPopupMenu",
+            "TranslateMessage",
+            "WaitForSingleObject",
+            "WriteFile",
+        ]
+        windows: Link { libs: ["libvcruntime", "ole32", "avrt", "user32", "shell32", "advapi32", "dwmapi", "d2d1", "dwrite"], ld_flags: ["-Wl,/SUBSYSTEM:WINDOWS"] }
+    }
+}

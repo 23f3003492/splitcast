@@ -1,0 +1,82 @@
+namespace splitcast.model
+
+priv fn dev(id: str, kind: splitcast.devices.Kind) -> splitcast.devices.Device {
+    splitcast.devices.Device { id: id.clone(), name: id.clone(), detail: "", kind, call_only: false }
+}
+
+priv fn party() -> App {
+    let a = App.new()
+    a.found([dev("laptop", .Speakers), dev("buds", .Bluetooth), dev("cans", .Bluetooth), dev("tv", .Hdmi)], "laptop", 50, false)
+    a
+}
+
+test "headphones are picked by default, other outputs are not" {
+    let a = party()
+    assert a.picked() == 2
+    assert !a.shown(0)
+    assert a.shown(3) && !a.rows[3].on
+}
+
+test "starting opens each pick in its own slot and stopping closes them" {
+    let a = party()
+    assert a.settle().len() == 0
+    a.sharing = true
+    let asks = a.settle()
+    assert asks.len() == 2
+    assert a.rows[1].slot != a.rows[2].slot
+    a.opened(a.rows[1].token, true)
+    a.opened(a.rows[2].token, false)
+    assert a.rows[1].link == .Live && a.rows[2].link == .Failed
+    assert a.settle().len() == 0
+    a.sharing = false
+    assert a.settle().len() == 1
+    assert a.live() == 0
+}
+
+test "headphones that drop out rejoin when they come back" {
+    let a = party()
+    a.sharing = true
+    let _ = a.settle()
+    a.opened(a.rows[1].token, true)
+    a.lost(a.rows[1].token)
+    assert a.settle().len() == 0
+    a.found([dev("laptop", .Speakers), dev("buds", .Bluetooth), dev("cans", .Bluetooth)], "laptop", 50, false)
+    assert a.settle().len() == 1
+    assert a.rows[1].link == .Opening
+}
+
+test "a listener that becomes the Windows output is not played twice" {
+    let a = party()
+    a.sharing = true
+    let _ = a.settle()
+    a.opened(a.rows[1].token, true)
+    a.found([dev("laptop", .Speakers), dev("buds", .Bluetooth), dev("cans", .Bluetooth)], "buds", 50, false)
+    let _ = a.settle()
+    assert a.rows[1].slot == 0 && a.rows[1].link == .Idle
+}
+
+test "settings survive a restart" {
+    let a = party()
+    a.rows[1].volume = 40
+    a.rows[1].delay = 120
+    a.rows[2].on = false
+    let b = App.new()
+    b.load(a.save())
+    b.found([dev("laptop", .Speakers), dev("buds", .Bluetooth), dev("cans", .Bluetooth)], "laptop", 50, false)
+    assert b.rows[1].volume == 40 && b.rows[1].delay == 120
+    assert !b.rows[2].on
+}
+
+test "late news about an earlier use of a slot is ignored" {
+    let a = party()
+    a.sharing = true
+    let _ = a.settle()
+    let old = a.rows[1].token
+    a.rows[1].on = false
+    let _ = a.settle()
+    a.rows[1].on = true
+    let _ = a.settle()
+    a.opened(a.rows[1].token, true)
+    a.lost(old)
+    assert a.rows[1].link == .Live
+}

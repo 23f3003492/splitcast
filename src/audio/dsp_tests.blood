@@ -1,0 +1,91 @@
+namespace splitcast.dsp
+
+priv fn tone(n: u64) -> f64 { std.f64.sin(n.to_f64() * 0.13) }
+
+test "interpolation reproduces a tone between samples" {
+    let h = History.new()
+    let k = Kernel.new()
+    for n in 0..4_000u64 { h.push(tone(n).to_f32(), 0.0) }
+    let worst: f64 = 0.0
+    for i in 0..2_000u64 {
+        let at = 500.0 + i.to_f64() * 1.0007
+        let (l, _) = sample(h, k, HISTORY.to_f64() + at)
+        worst = std.f64.max(worst, std.f64.abs(l.to_f64() - std.f64.sin(at * 0.13)))
+    }
+    assert worst < 0.0002
+}
+
+/// Runs a device whose clock is off by `ppm` for `secs` and returns (final lag, jumps).
+priv fn follow(ppm: f64, secs: u64, target: f64) -> (f64, u64) {
+    let h = History.new()
+    let r = Reader.start(h, target)
+    let queued: f64 = 0.0
+    for tick in 0..secs * 100 {
+        h.written += 480
+        queued = std.f64.max(queued - 480.0 * (1.0 + ppm / 1_000_000.0), 0.0)
+        r.steer(h, queued.to_u64(), target, 0.01)
+        let want = 1_440.0 - queued
+        let n = std.f64.min(want, r.ready(h).to_f64()).to_u64()
+        r.pos += n.to_f64() * r.speed
+        queued += n.to_f64()
+    }
+    (r.lag, r.jumps)
+}
+
+test "a drifting device stays in sync for a whole film" {
+    // 100 ppm over two hours is 0.72 s of drift if nothing corrects it.
+    for ppm in [-100.0f64, 100.0] {
+        let (lag, jumps) = follow(ppm, 7_200, 2_160.0)
+        assert jumps == 0
+        assert std.f64.abs(lag - 2_160.0) < 96.0
+    }
+}
+
+test "changing the delay lands on the new lag" {
+    let h = History.new()
+    let r = Reader.start(h, 2_000.0)
+    r.shift(4_800.0)
+    assert std.f64.abs(h.written.to_f64() - r.pos - 6_800.0) < 1.0
+    r.steer(h, 0, 6_800.0, 0.01)
+    assert r.jumps == 0
+}
+
+test "silence stays perfectly silent" {
+    let h = History.new()
+    let k = Kernel.new()
+    for _ in 0..4_000u64 { h.push(0.0, 0.0) }
+    let r = Reader.resume(h, 3_000.0)
+    for _ in 0..2_000u64 { assert r.next(h, k, 1.0).0 == 0.0 }
+}
+
+test "a pure tone comes out clean while the speed is being corrected" {
+    let h = History.new()
+    let k = Kernel.new()
+    for n in 0..30_000u64 { h.push((tone(n) * 0.5).to_f32(), 0.0) }
+    let r = Reader.resume(h, 28_000.0)
+    r.speed = 1.0011
+    for _ in 0..6_000u64 { let _ = r.next(h, k, 1.0) }
+    let worst: f64 = 0.0
+    for _ in 0..15_000u64 {
+        let want = std.f64.sin((r.pos - HISTORY.to_f64()) * 0.13) * 0.5
+        worst = std.f64.max(worst, std.f64.abs(r.next(h, k, 1.0).0.to_f64() - want))
+    }
+    // Better than -70 dB: no crackle, no hiss.
+    assert worst < 0.0003
+}
+
+test "volume changes ramp instead of stepping" {
+    let h = History.new()
+    let k = Kernel.new()
+    for _ in 0..8_000u64 { h.push(1.0, 1.0) }
+    let r = Reader.start(h, 7_000.0)
+    assert r.next(h, k, 1.0).0 == 0.0
+    r.steer(h, 0, 7_000.0, 1.0)
+    let last: f32 = 0.0
+    for _ in 0..5_000u64 {
+        let (l, _) = r.next(h, k, 1.0)
+        assert std.f32.abs(l - last) < 0.01
+        last = l
+    }
+    assert last > 0.99
+}

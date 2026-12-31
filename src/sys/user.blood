@@ -1,0 +1,137 @@
+/// Windows, menus, the tray and settings: the user32, shell32, dwmapi and advapi32 calls.
+namespace splitcast.sys
+
+pub shareable extern service User {
+    fn module(name: u64) -> u64 = "GetModuleHandleW"
+    fn create_mutex(attr: u64, own: i32, name: u64) -> u64 = "CreateMutexW"
+    fn last_error() -> u32 = "GetLastError"
+    fn register_class(wc: u64) -> u16 = "RegisterClassExW"
+    fn create(ex: u32, class: u64, title: u64, style: u32, x: i32, y: i32, w: i32, h: i32, parent: u64, menu: u64, inst: u64, param: u64) -> u64 = "CreateWindowExW"
+    fn def_proc(h: u64, m: u32, w: u64, l: u64) -> u64 = "DefWindowProcW"
+    fn get_message(msg: u64, h: u64, lo: u32, hi: u32) -> i32 = "GetMessageW"
+    fn translate(msg: u64) -> i32 = "TranslateMessage"
+    fn dispatch(msg: u64) -> u64 = "DispatchMessageW"
+    fn post(h: u64, m: u32, w: u64, l: u64) -> i32 = "PostMessageW"
+    fn post_quit(code: i32) = "PostQuitMessage"
+    fn destroy(h: u64) -> i32 = "DestroyWindow"
+    fn show(h: u64, cmd: i32) -> i32 = "ShowWindow"
+    fn iconic(h: u64) -> i32 = "IsIconic"
+    fn visible(h: u64) -> i32 = "IsWindowVisible"
+    fn foreground(h: u64) -> i32 = "SetForegroundWindow"
+    fn find(class: u64, title: u64) -> u64 = "FindWindowW"
+    fn invalidate(h: u64, rect: u64, erase: i32) -> i32 = "InvalidateRect"
+    fn client_rect(h: u64, rect: u64) -> i32 = "GetClientRect"
+    fn set_pos(h: u64, after: u64, x: i32, y: i32, w: i32, height: i32, flags: u32) -> i32 = "SetWindowPos"
+    fn dpi(h: u64) -> u32 = "GetDpiForWindow"
+    fn system_dpi() -> u32 = "GetDpiForSystem"
+    fn work_area(action: u32, param: u32, rect: u64, ini: u32) -> i32 = "SystemParametersInfoW"
+    fn load_icon(inst: u64, name: u64) -> u64 = "LoadIconW"
+    fn load_cursor(inst: u64, name: u64) -> u64 = "LoadCursorW"
+    fn set_capture(h: u64) -> u64 = "SetCapture"
+    fn release_capture() -> i32 = "ReleaseCapture"
+    fn track_leave(t: u64) -> i32 = "TrackMouseEvent"
+    fn set_timer(h: u64, id: u64, ms: u32, f: u64) -> u64 = "SetTimer"
+    fn kill_timer(h: u64, id: u64) -> i32 = "KillTimer"
+    fn cursor_pos(p: u64) -> i32 = "GetCursorPos"
+    fn key_state(k: i32) -> i16 = "GetKeyState"
+    fn popup() -> u64 = "CreatePopupMenu"
+    fn menu_add(m: u64, flags: u32, id: u64, text: u64) -> i32 = "AppendMenuW"
+    fn menu_default(m: u64, item: u32, by_pos: u32) -> i32 = "SetMenuDefaultItem"
+    fn menu_track(m: u64, flags: u32, x: i32, y: i32, r: i32, h: u64, rect: u64) -> i32 = "TrackPopupMenu"
+    fn menu_free(m: u64) -> i32 = "DestroyMenu"
+    fn register_message(name: u64) -> u32 = "RegisterWindowMessageW"
+    fn device_events(h: u64, filter: u64, flags: u32) -> u64 = "RegisterDeviceNotificationW"
+    fn tray(action: u32, data: u64) -> i32 = "Shell_NotifyIconW"
+    fn shell_open(h: u64, verb: u64, file: u64, args: u64, dir: u64, show: i32) -> u64 = "ShellExecuteW"
+    fn window_rect(h: u64, @ptr mut r: [i32]) -> i32 = "GetWindowRect"
+    fn extend(h: u64, margins: u64) -> i32 = "DwmExtendFrameIntoClientArea"
+    fn dwm_set(h: u64, attr: u32, value: u64, size: u32) -> i32 = "DwmSetWindowAttribute"
+    fn reg_get(key: u64, sub: u64, name: u64, flags: u32, kind: u64, data: u64, size: u64) -> i32 = "RegGetValueW"
+}
+
+// Private messages to our own window.
+pub const MSG_TRAY: u32 = 0x8001
+pub const MSG_CLOSE: u32 = 0x8002
+pub const MSG_REPAINT: u32 = 0x8003
+pub const MSG_DEVICES: u32 = 0x8004
+pub const MSG_SHOW: u32 = 0x8005
+pub const MSG_THEME: u32 = 0x8007
+pub const MSG_RESIZED: u32 = 0x8008
+pub const MSG_QUIT: u32 = 0x8009
+
+pub shareable extern service Callbacks {
+    @c_symbol("splitcast_window")
+    fn window() -> std.ffi.CFn<fn(u64, u32, u64, u64) -> u64>
+}
+
+/// Marks the window as drawn. The default handler runs a full BeginPaint and EndPaint; the shorter
+/// `ValidateRect` leaves Windows asking for repaints forever after a screen capture.
+pub fn painted(h: u64) needs { User } { let _ = User.def_proc(h, 0x000F, 0, 0) }
+
+/// The low 16 bits as a signed number, which is how Windows packs mouse positions.
+pub fn low(v: u64) -> i32 {
+    let u = (v & 0xFFFF).to_i32()
+    if u >= 0x8000 { u - 0x1_0000 } else { u }
+}
+
+/// The window procedure. Windows calls it directly for a few messages; each is turned into a
+/// posted message so all state stays in the main loop, and the rest get the default behaviour.
+@c_fn("splitcast_window")
+pub fn splitcast_window(h: u64, m: u32, w: u64, l: u64) -> u64 {
+    provide { std.Unsafe, User } {
+        match m {
+            0x0010 => { let _ = User.post(h, MSG_CLOSE, 0, 0); 0 }
+            0x0002 => { User.post_quit(0); 0 }
+            0x000F => {
+                painted(h)
+                let _ = User.post(h, MSG_REPAINT, 0, 0)
+                0
+            }
+            0x0014 => 1
+            // No system frame: the whole window is ours to draw, Windows keeps the shadow and corners.
+            0x0083 if w != 0 => 0
+            0x0086 => User.def_proc(h, m, w, 0xFFFF_FFFF_FFFF_FFFF)
+            0x0084 => {
+                // The top strip drags the window, except over its two buttons.
+                let r: [i32; 4] = [0, 0, 0, 0]
+                let _ = User.window_rect(h, mut r[0..4])
+                let dpi = User.dpi(h).to_i32()
+                let x = (low(l) - r[0]) * 96 / dpi
+                let y = (low(l >> 16) - r[1]) * 96 / dpi
+                if y < 48 && x < 304 { 2 } else { 1 }
+            }
+            0x0219 => { let _ = User.post(h, MSG_DEVICES, 0, 0); 1 }
+            0x001A => { let _ = User.post(h, MSG_THEME, 0, 0); 0 }
+            0x02E0 => {
+                // Moved to a monitor with another scale: take the size Windows suggests.
+                let x = ri(l)
+                let y = ri(l + 4)
+                let _ = User.set_pos(h, 0, x, y, ri(l + 8) - x, ri(l + 12) - y, 0x14)
+                let _ = User.post(h, MSG_RESIZED, 0, 0)
+                0
+            }
+            _ => User.def_proc(h, m, w, l)
+        }
+    }
+}
+
+/// A DWORD under HKEY_CURRENT_USER, or `fallback`.
+pub fn registry_number(sub: str, name: str, fallback: u32) -> u32 needs { std.Unsafe, Heap, User } {
+    let a = wstr(sub)
+    let b = wstr(name)
+    let v = alloc(16)
+    w32(v + 8, 4)
+    let ok = User.reg_get(0xFFFF_FFFF_8000_0001, a, b, 0x10, 0, v, v + 8) == 0
+    let r = if ok { r32(v) } else { fallback }
+    free(a)
+    free(b)
+    free(v)
+    r
+}
+
+/// Opens a page of Windows Settings, such as `ms-settings:bluetooth`.
+pub fn open_uri(uri: str) needs { std.Unsafe, Heap, User } {
+    let u = wstr(uri)
+    let _ = User.shell_open(0, 0, u, 0, 0, 1)
+    free(u)
+}

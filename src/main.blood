@@ -1,0 +1,8 @@
+namespace splitcast
+
+pub fn main() -> u8 {
+    provide { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.Ole, splitcast.sys.Kernel, splitcast.sys.User, splitcast.sys.Threads, splitcast.sys.Files, splitcast.sys.Callbacks, splitcast.control.Entry, splitcast.paint.Factories } {
+        if splitcast.sys.read_wstr(splitcast.sys.Files.command_line()).ends_with(" --quit") { splitcast.app.stop() } else { splitcast.app.run() }
+    }
+    0
+}

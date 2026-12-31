@@ -1,0 +1,61 @@
+/// The one small settings file, read and written with plain Windows calls.
+namespace splitcast.sys
+
+pub shareable extern service Files {
+    fn env(name: u64, buf: u64, n: u32) -> u32 = "GetEnvironmentVariableW"
+    fn make_dir(path: u64, sec: u64) -> i32 = "CreateDirectoryW"
+    fn create(path: u64, access: u32, share: u32, sec: u64, how: u32, flags: u32, template: u64) -> u64 = "CreateFileW"
+    fn read(h: u64, buf: u64, n: u32, mut done: u32, overlapped: u64) -> i32 = "ReadFile"
+    fn write(h: u64, buf: u64, n: u32, mut done: u32, overlapped: u64) -> i32 = "WriteFile"
+    fn attributes(path: u64) -> u32 = "GetFileAttributesW"
+    fn command_line() -> u64 = "GetCommandLineW"
+}
+
+priv const MOST: u64 = 65_536
+
+/// `%APPDATA%\Splitcast\settings.txt`, making the folder if needed.
+pub fn settings_path() -> str needs { std.Unsafe, Heap, Files } {
+    let name = wstr("APPDATA")
+    let buf = alloc(2_048)
+    let _ = Files.env(name, buf, 1_000)
+    let dir = "${read_wstr(buf)}\\Splitcast"
+    free(name)
+    free(buf)
+    let w = wstr(dir)
+    let _ = Files.make_dir(w, 0)
+    free(w)
+    "$dir\\settings.txt"
+}
+
+pub fn exists(path: str) -> bool needs { std.Unsafe, Heap, Files } {
+    let w = wstr(path)
+    let a = Files.attributes(w)
+    free(w)
+    a != 0xFFFF_FFFF
+}
+
+/// The file's text, or "" if there is none.
+pub fn load(path: str) -> str needs { std.Unsafe, Heap, Files, Kernel } {
+    let w = wstr(path)
+    let h = Files.create(w, 0x8000_0000, 1, 0, 3, 0, 0)
+    free(w)
+    if h == 0xFFFF_FFFF_FFFF_FFFF { return "" }
+    let p = alloc(8 + MOST)
+    let n: u32 = 0
+    let _ = Files.read(h, p + 8, MOST.to_u32(), mut n, 0)
+    let _ = Kernel.close(h)
+    w64(p, n.to_u64())
+    unpack(p)
+}
+
+pub fn save(path: str, text: str) needs { std.Unsafe, Heap, Files, Kernel } {
+    let w = wstr(path)
+    let h = Files.create(w, 0x4000_0000, 0, 0, 2, 0x80, 0)
+    free(w)
+    if h == 0xFFFF_FFFF_FFFF_FFFF { return }
+    let p = pack(text)
+    let n: u32 = 0
+    let _ = Files.write(h, p + 8, text.len().to_u32(), mut n, 0)
+    let _ = Kernel.close(h)
+    free(p)
+}

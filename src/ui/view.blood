@@ -1,0 +1,324 @@
+/// The window's one screen, top to bottom in order of importance: what is happening, who hears it,
+/// and the one button that changes it. Every position and size is a multiple of 8, or of 4 inside
+/// a control.
+namespace splitcast.view
+
+pub const WIDTH: f32 = 400.0
+/// Tall enough for two sets of headphones and this PC; shorter screens scroll.
+pub const HEIGHT: f32 = 720.0
+priv const EDGE: f32 = 24.0
+priv const WIDE: f32 = 352.0
+priv const FOOT: f32 = 96.0
+priv const LIST: f32 = 208.0
+/// Where text and sliders start inside a card.
+priv const INSET: f32 = 96.0
+/// The strip redrawn with each new level reading: just the waveform and the light behind it.
+priv const WAVE: f32 = 128.0
+priv const WAVE_END: f32 = 200.0
+/// Bars in the level display.
+pub const BARS: u64 = 44
+
+/// Everything that can be clicked, dragged or reached with Tab.
+@derive(Copy, Eq) pub enum Spot { None, Hide, Close, HostSwitch, HostVolume, Switch(u64), Volume(u64), Sync(u64), Delay(u64), Add, Share }
+
+@derive(Copy) pub struct Area { pub spot: Spot, pub x: f32, pub y: f32, pub w: f32, pub h: f32 }
+
+pub struct Screen {
+    pub areas: Vec<Area>
+    pub hover: Spot
+    pub held: Spot
+    pub focus: Spot
+    /// Show the focus ring: only once the keyboard has been used.
+    pub keys: bool
+    pub scroll: f32
+    /// Height of the list, to bound scrolling.
+    pub content: f32
+    pub height: f32
+    /// Recent loudness, newest last.
+    pub bars: Vec<f32>
+    /// How far the lights are up, 0 to 1.
+    pub glow: f32
+    /// The device whose sync controls are open.
+    pub tuning: Option<u64>
+    /// This PC's switch position, 0 to 1, as it slides.
+    pub host_slide: f32
+}
+
+pub fn Screen.new() -> Screen {
+    Screen { areas: [], hover: .None, held: .None, focus: .Share, keys: false, scroll: 0.0, content: 0.0, height: HEIGHT, bars: Vec.filled(BARS, 0.0), glow: 0.0, tuning: .None, host_slide: 1.0 }
+}
+
+priv fn listed(s: Spot) -> bool { s is .HostSwitch | .HostVolume | .Switch(_) | .Volume(_) | .Sync(_) | .Delay(_) | .Add }
+
+pub fn Screen.at(s: Screen, x: f32, y: f32) -> Spot {
+    let hit: Spot = .None
+    for a in s.areas {
+        let inside = x >= a.x && x < a.x + a.w && y >= a.y && y < a.y + a.h
+        if inside && !(listed(a.spot) && (y < LIST || y > s.height - FOOT)) { hit = a.spot }
+    }
+    hit
+}
+
+/// Where `x` falls along a slider, 0 to 1.
+pub fn Screen.along(s: Screen, spot: Spot, x: f32) -> f32 {
+    for a in s.areas { if a.spot == spot { return std.f32.clamp((x - a.x - 8.0) / (a.w - 16.0), 0.0, 1.0) } }
+    0.0
+}
+
+pub fn Screen.furthest(s: Screen) -> f32 { std.f32.max(s.content - (s.height - FOOT - LIST), 0.0) }
+
+/// Scrolls just enough to bring the focused control into view, for people using the keyboard.
+pub fn Screen.follow(mut s: Screen) {
+    for a in s.areas {
+        if a.spot != s.focus || !listed(a.spot) { continue }
+        let below = a.y + a.h + 8.0 - (s.height - FOOT)
+        let above = LIST + 8.0 - a.y
+        let move_by = if above > 0.0 { -above } else if below > 0.0 { below } else { 0.0 }
+        s.scroll = std.f32.clamp(s.scroll + move_by, 0.0, s.furthest())
+        return
+    }
+}
+
+pub fn Screen.hear(mut s: Screen, level: f32) {
+    for i in 1..s.bars.len() { s.bars[i - 1] = s.bars[i] }
+    let last = s.bars.len() - 1
+    s.bars[last] = level
+}
+
+/// Whether anything has played in the last couple of seconds.
+pub fn Screen.quiet(s: Screen) -> bool {
+    for b in s.bars { if b > 0.01 { return false } }
+    true
+}
+
+priv fn icon(k: splitcast.devices.Kind) -> str {
+    match k {
+        .Bluetooth | .Headphones => "\u{E7F6}"
+        .Usb => "\u{E88E}"
+        .Hdmi => "\u{E7F4}"
+        .Virtual => "\u{E9E9}"
+        .Speakers | .Other => "\u{E7F5}"
+    }
+}
+
+/// The name people would use. Windows calls most built-in outputs just "Speakers".
+pub fn friendly(r: splitcast.model.Row) -> str {
+    if r.kind == .Speakers { "PC speakers" } else if r.kind == .Virtual && !r.detail.is_empty() { r.detail.clone() } else { r.name.clone() }
+}
+
+pub fn host_name(a: splitcast.model.App) -> str {
+    if a.host_kind is .Bluetooth | .Headphones | .Usb { a.host_name.clone() } else { "This PC" }
+}
+
+/// The line under a device's name: what it is, or what is happening to it.
+pub fn status(a: splitcast.model.App, r: splitcast.model.Row) -> str {
+    match r.link {
+        .Opening => "Connecting..."
+        .Failed => "Couldn't connect. Try again."
+        .Live => "Listening"
+        // An audio enhancer often plays through the same speakers, so both would be heard.
+        .Idle => if r.kind == .Virtual || (r.kind == .Speakers && a.host_kind == .Virtual) { "May cause an echo" } else {
+            match r.kind {
+                .Bluetooth => "Bluetooth", .Usb => "USB", .Hdmi => "Screen or TV", .Headphones => "Plugged in"
+                .Speakers | .Other | .Virtual => "Built in"
+            }
+        }
+    }
+}
+
+priv fn host_status(a: splitcast.model.App) -> str {
+    if a.host.is_empty() { "No sound output found" } else if a.host_muted { "Off. The others still hear it." } else { "Playing here too" }
+}
+
+pub fn heading(a: splitcast.model.App) -> str {
+    if a.sharing { if a.live() > 0 { "Sharing now" } else { "Connecting..." } } else if a.ready && !a.has_headphones() && a.picked() == 0 { "Let's add headphones" } else { "Who's listening?" }
+}
+
+priv fn count(n: u64) -> str { if n == 1 { "1 device" } else { "$n devices" } }
+
+/// The name of the one device that `want` picks out, or how many there are.
+priv fn who(a: splitcast.model.App, n: u64) -> str {
+    if n == 1 {
+        for i in 0..a.rows.len() { if a.shown(i) && a.rows[i].on { return friendly(a.rows[i]) } }
+    }
+    count(n)
+}
+
+pub fn subheading(a: splitcast.model.App, quiet: bool) -> str {
+    if a.sharing {
+        let n = a.live()
+        if n == 0 { "This can take a few seconds." } else if quiet { "All set. Play something and everyone hears it." } else { "${who(a, n)} can hear this PC." }
+    } else if a.ready && !a.has_headphones() && a.picked() == 0 { "Connect a pair, and it shows up here." } else { "Switch on everyone who should hear this PC." }
+}
+
+pub fn draw(a: splitcast.model.App, mut s: Screen, p: splitcast.paint.Painter, t: splitcast.paint.Theme) needs { std.Unsafe, splitcast.sys.Com } {
+    s.areas.clear()
+    p.ambient(0.0, 0.0, WIDTH, s.height, s.glow, 0.0)
+    bar(mut s, p, t)
+    p.text(heading(a), .State, .Left, EDGE, 56.0, WIDE, 40.0, t.text)
+    p.text(subheading(a, s.quiet()), .Body, .Left, EDGE, 96.0, WIDE, 24.0, t.muted)
+    wave(a, s, p, t)
+
+    p.clip(0.0, LIST, WIDTH, s.height - FOOT - LIST)
+    let y = LIST - s.scroll
+    // Headphones first: they are why someone opened the app.
+    for first in [true, false] {
+        for i in 0..a.rows.len() {
+            if !a.shown(i) || (a.rows[i].kind is .Bluetooth | .Headphones) != first { continue }
+            y = device(a, i, mut s, p, t, y) + 8.0
+        }
+        if first {
+            y = this_pc(a, mut s, p, t, y) + 8.0
+        }
+    }
+    if a.ready { y = add(a, mut s, p, t, y) + 8.0 }
+    s.content = y + s.scroll - LIST
+    p.unclip()
+    share(a, mut s, p, t)
+
+    if s.keys {
+        for r in s.areas {
+            if r.spot != s.focus { continue }
+            // Around most things, but inside the window buttons, which touch the edge.
+            let out: f32 = if r.spot is .Hide | .Close { -8.0 } else { 2.0 }
+            if listed(r.spot) { p.clip(0.0, LIST - 4.0, WIDTH, s.height - FOOT - LIST + 4.0) }
+            p.outline(r.x - out, r.y - out, r.w + out * 2.0, r.h + out * 2.0, if r.h > 48.0 { 18.0 } else { 8.0 }, t.text, 2.0)
+            if listed(r.spot) { p.unclip() }
+        }
+    }
+}
+
+/// Redraws only the waveform, for each new reading while sound plays.
+pub fn draw_wave(a: splitcast.model.App, s: Screen, p: splitcast.paint.Painter, t: splitcast.paint.Theme) needs { std.Unsafe, splitcast.sys.Com } {
+    p.clip(0.0, WAVE, WIDTH, WAVE_END - WAVE)
+    let n = s.bars.len()
+    let beat = s.bars[n - 1] * 0.5 + s.bars[n - 2] * 0.3 + s.bars[n - 3] * 0.2
+    p.ambient(0.0, WAVE, WIDTH, WAVE_END - WAVE, s.glow, beat * s.glow)
+    wave(a, s, p, t)
+    p.unclip()
+}
+
+priv fn wave(a: splitcast.model.App, s: Screen, p: splitcast.paint.Painter, t: splitcast.paint.Theme) needs { std.Unsafe, splitcast.sys.Com } {
+    for i in 0..BARS {
+        let level = std.f32.clamp(s.bars[i], 0.0, 1.0)
+        let h = 4.0 + 44.0 * level
+        // Older sound fades away to the left.
+        let age = 0.15 + 0.85 * i.to_f32() / BARS.to_f32()
+        let on = a.flowing && level > 0.01
+        p.fill(EDGE + 2.0 + i.to_f32() * 8.0, 164.0 - h / 2.0, 4.0, h, 2.0, if on { t.live } else { t.text }, if on { age } else { 0.12 })
+    }
+}
+
+/// The title bar: the mark, the name, and the window buttons.
+priv fn bar(mut s: Screen, p: splitcast.paint.Painter, t: splitcast.paint.Theme) needs { std.Unsafe, splitcast.sys.Com } {
+    // One line in, two lines out.
+    p.line(24.0, 24.0, 30.0, 24.0, t.text, 2.0)
+    p.line(29.6, 24.4, 36.0, 18.0, t.text, 2.0)
+    p.line(29.6, 23.6, 36.0, 30.0, t.text, 2.0)
+    p.fill(34.0, 15.0, 5.0, 5.0, 2.5, t.live)
+    p.fill(34.0, 28.0, 5.0, 5.0, 2.5, t.live)
+    p.text("Splitcast", .Detail, .Left, 48.0, 0.0, 160.0, 48.0, t.muted)
+    for (spot, glyph, x) in [(Spot.Hide, "\u{E921}", 304.0f32), (Spot.Close, "\u{E8BB}", 352.0)] {
+        let b = Area { spot, x, y: 0.0, w: 48.0, h: 48.0 }
+        s.areas.push(b)
+        if s.hover == spot { p.fill(b.x + 4.0, 8.0, 40.0, 32.0, 8.0, t.text, 0.1) }
+        p.text(glyph, .SmallIcon, .Center, b.x, b.y, b.w, b.h, if s.hover == spot { t.text } else { t.muted })
+    }
+}
+
+/// A card's top strip: picture, name, status and switch. The whole strip is the switch's target.
+priv fn strip(mut s: Screen, p: splitcast.paint.Painter, t: splitcast.paint.Theme, spot: Spot, y: f32, glyph: str, name: str, line: str, slide: f32, live: bool) needs { std.Unsafe, splitcast.sys.Com } {
+    s.areas.push(Area { spot, x: EDGE, y, w: WIDE, h: 72.0 })
+    p.fill(EDGE + 16.0, y + 16.0, 40.0, 40.0, 20.0, if live { t.live } else { t.text }, if live { 0.2 } else { 0.08 })
+    p.text(glyph, .Icon, .Center, EDGE + 16.0, y + 16.0, 40.0, 40.0, if live { t.live } else { t.text })
+    p.text(name, .Action, .Left, INSET, y + 12.0, 200.0, 24.0, t.text)
+    p.text(line, .Body, .Left, INSET, y + 36.0, 208.0, 24.0, if live { t.live } else { t.muted })
+    let x = EDGE + WIDE - 64.0
+    p.fill(x, y + 22.0, 48.0, 28.0, 14.0, t.text, t.track)
+    if slide > 0.0 { p.fill(x, y + 22.0, 48.0, 28.0, 14.0, t.live, slide) }
+    p.fill(x + 4.0 + 20.0 * slide, y + 26.0, 20.0, 20.0, 10.0, if slide > 0.5 { t.on_live } else { t.text })
+}
+
+/// A labelled slider row: picture, track, value.
+priv fn slider(mut s: Screen, p: splitcast.paint.Painter, t: splitcast.paint.Theme, spot: Spot, glyph: str, y: f32, v: f32, value: str) needs { std.Unsafe, splitcast.sys.Com } {
+    let w: f32 = 136.0
+    s.areas.push(Area { spot, x: INSET - 8.0, y, w: w + 16.0, h: 40.0 })
+    p.text(glyph, .Icon, .Center, EDGE + 16.0, y, 40.0, 40.0, t.muted)
+    p.fill(INSET, y + 17.0, w, 6.0, 3.0, t.text, t.track)
+    if v > 0.0 { p.fill(INSET, y + 17.0, std.f32.max(w * v, 6.0), 6.0, 3.0, t.text) }
+    let r: f32 = if s.hover == spot || s.held == spot { 10.0 } else { 8.0 }
+    p.fill(INSET + w * v - r, y + 20.0 - r, r * 2.0, r * 2.0, r, t.text)
+    p.text(value, .Body, .Right, INSET + w + 8.0, y, 56.0, 40.0, t.muted)
+}
+
+/// One device. Returns the y below it.
+priv fn device(a: splitcast.model.App, i: u64, mut s: Screen, p: splitcast.paint.Painter, t: splitcast.paint.Theme, y: f32) -> f32 needs { std.Unsafe, splitcast.sys.Com } {
+    let r = a.rows[i]
+    let open = r.on && s.tuning == .Some(i)
+    let h: f32 = if open { 216.0 } else if r.on { 120.0 } else { 72.0 }
+    p.glass(EDGE, y, WIDE, h, 20.0, t, if s.hover == .Switch(i) { 1.4 } else if r.on { 1.0 } else { 0.6 })
+    strip(mut s, p, t, .Switch(i), y, icon(r.kind), friendly(r), status(a, r), r.slide, r.link == .Live)
+    if !r.on { return y + h }
+    slider(mut s, p, t, .Volume(i), "\u{E767}", y + 68.0, r.volume.to_f32() / 100.0, "${r.volume}%")
+    let b = Area { spot: .Sync(i), x: EDGE + WIDE - 64.0, y: y + 72.0, w: 48.0, h: 32.0 }
+    s.areas.push(b)
+    p.fill(b.x, b.y, b.w, b.h, 10.0, t.text, if open { 0.2 } else if s.hover == .Sync(i) { 0.16 } else { 0.08 })
+    p.text("Sync", .Detail, .Center, b.x, b.y, b.w, b.h, t.text)
+    if open {
+        p.text("Hearing this one before the others?", .Body, .Left, EDGE + 16.0, y + 116.0, WIDE - 32.0, 24.0, t.text)
+        p.text("Hold it back until they match.", .Body, .Left, EDGE + 16.0, y + 140.0, WIDE - 32.0, 24.0, t.muted)
+        slider(mut s, p, t, .Delay(i), "\u{E823}", y + 168.0, r.delay.to_f32() / splitcast.model.MAX_DELAY.to_f32(), "${r.delay} ms")
+    }
+    y + h
+}
+
+/// The output Windows itself is using, shown like any other device: its switch is Windows' mute.
+priv fn this_pc(a: splitcast.model.App, mut s: Screen, p: splitcast.paint.Painter, t: splitcast.paint.Theme, y: f32) -> f32 needs { std.Unsafe, splitcast.sys.Com } {
+    let on = !a.host_muted && !a.host.is_empty()
+    let h: f32 = if on { 120.0 } else { 72.0 }
+    let k = if a.host_kind is .Bluetooth | .Headphones | .Usb { a.host_kind } else { splitcast.devices.Kind.Hdmi }
+    p.glass(EDGE, y, WIDE, h, 20.0, t, if s.hover == .HostSwitch { 1.4 } else if on { 1.0 } else { 0.6 })
+    strip(mut s, p, t, .HostSwitch, y, icon(k), host_name(a), host_status(a), s.host_slide, on && a.flowing)
+    if on { slider(mut s, p, t, .HostVolume, "\u{E767}", y + 68.0, a.host_level.to_f32() / 100.0, "${a.host_level}%") }
+    y + h
+}
+
+/// The way to add someone: one row, or the steps when there is nobody yet.
+priv fn add(a: splitcast.model.App, mut s: Screen, p: splitcast.paint.Painter, t: splitcast.paint.Theme, y: f32) -> f32 needs { std.Unsafe, splitcast.sys.Com } {
+    let alone = !a.has_headphones()
+    let h: f32 = if alone { 160.0 } else { 56.0 }
+    let over = s.hover == .Add
+    p.glass(EDGE, y, WIDE, h, 20.0, t, if over { 1.0 } else { 0.4 })
+    s.areas.push(Area { spot: .Add, x: EDGE, y, w: WIDE, h })
+    if alone {
+        for (n, line) in [(0.0f32, "1.  Put the headphones in pairing mode."), (1.0, "2.  Add them in Bluetooth settings."), (2.0, "3.  Come back. They'll be here.")] {
+            p.text(line, .Body, .Left, EDGE + 24.0, y + 16.0 + n * 24.0, WIDE - 48.0, 24.0, t.text)
+        }
+        p.fill(EDGE + 16.0, y + 104.0, WIDE - 32.0, 40.0, 12.0, t.text, if over { 0.2 } else { 0.12 })
+        p.text("Open Bluetooth settings", .Action, .Center, EDGE + 16.0, y + 104.0, WIDE - 32.0, 40.0, t.text)
+    } else {
+        p.text("\u{E710}", .Icon, .Center, EDGE + 16.0, y, 40.0, h, if over { t.text } else { t.muted })
+        p.text("Add more headphones", .Body, .Left, INSET, y, 240.0, h, if over { t.text } else { t.muted })
+    }
+    y + h
+}
+
+/// The one action, saying exactly what it will do. Solid when it starts something, glass when it
+/// stops it.
+priv fn share(a: splitcast.model.App, mut s: Screen, p: splitcast.paint.Painter, t: splitcast.paint.Theme) needs { std.Unsafe, splitcast.sys.Com } {
+    let b = Area { spot: .Share, x: EDGE, y: s.height - FOOT + 16.0, w: WIDE, h: 56.0 }
+    s.areas.push(b)
+    let over = s.hover == .Share
+    let down = s.held == .Share
+    let n = a.picked()
+    if a.sharing {
+        p.glass(b.x, b.y, b.w, b.h, 20.0, t, if down { 1.2 } else if over { 2.0 } else { 1.6 })
+        p.text("Stop sharing", .Action, .Center, b.x, b.y, b.w, b.h, t.text)
+    } else if n > 0 {
+        p.fill(b.x, b.y, b.w, b.h, 20.0, t.button, if down { 0.8 } else if over { 0.92 } else { 1.0 })
+        p.text("Share with ${who(a, n)}", .Action, .Center, b.x + 16.0, b.y, b.w - 32.0, b.h, t.on_button)
+    } else {
+        p.glass(b.x, b.y, b.w, b.h, 20.0, t, 0.6)
+        p.text("Switch on a device to share", .Action, .Center, b.x, b.y, b.w, b.h, t.muted)
+    }
+}

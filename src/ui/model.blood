@@ -1,0 +1,185 @@
+/// What the window shows and what should be playing. No Windows calls, so the rules are testable.
+namespace splitcast.model
+
+pub const MAX_DELAY: u64 = 500
+
+/// What the audio side should do next.
+pub enum Ask {
+    Open { token: u64, id: str, volume: u64, delay: u64 }
+    Close { slot: u64 }
+}
+
+@derive(Copy, Eq, Show) pub enum Link { Idle, Opening, Live, Failed }
+
+pub struct Row {
+    pub id: str
+    pub name: str
+    pub detail: str
+    pub kind: splitcast.devices.Kind
+    pub present: bool
+    pub on: bool
+    /// Percent.
+    pub volume: u64
+    /// Milliseconds.
+    pub delay: u64
+    pub slot: u64 = 0
+    /// The slot plus a count of uses, so late news about an earlier use is ignored.
+    pub token: u64 = 0
+    pub link: Link = .Idle
+    /// The switch position, 0 to 1, as it slides.
+    pub slide: f32 = 0.0
+}
+
+pub struct App {
+    pub rows: Vec<Row>
+    pub host: str
+    pub host_name: str
+    pub host_detail: str
+    pub host_kind: splitcast.devices.Kind
+    pub host_level: u64
+    pub host_muted: bool
+    /// We did the muting, so we undo it on stopping or quitting.
+    pub hushed: bool
+    pub host_meter: f32
+    pub sharing: bool
+    /// The source is open and feeding the listeners.
+    pub flowing: bool
+    /// Devices have been looked up at least once.
+    pub ready: bool
+    priv uses: u64
+}
+
+pub fn App.new() -> App {
+    App {
+        rows: [], host: "", host_name: "", host_detail: "", host_kind: .Speakers
+        host_level: 100, host_muted: false, hushed: false, host_meter: 0.0
+        sharing: false, flowing: false, ready: false, uses: 0
+    }
+}
+
+/// Rows worth showing: connected, and not the device Windows already plays through.
+pub fn App.shown(a: App, i: u64) -> bool { a.rows[i].present && a.rows[i].id != a.host }
+
+pub fn App.has_headphones(a: App) -> bool {
+    for i in 0..a.rows.len() { if a.shown(i) && (a.rows[i].kind is .Bluetooth | .Headphones) { return true } }
+    false
+}
+
+pub fn App.picked(a: App) -> u64 {
+    let n: u64 = 0
+    for i in 0..a.rows.len() { if a.shown(i) && a.rows[i].on { n += 1 } }
+    n
+}
+
+pub fn App.live(a: App) -> u64 {
+    let n: u64 = 0
+    for r in a.rows { if r.link == .Live { n += 1 } }
+    n
+}
+
+/// Takes in a fresh device list, keeping each device's settings while it is away.
+pub fn App.found(mut a: App, list: Vec<splitcast.devices.Device>, host: str, level: u64, muted: bool) {
+    for r in mut a.rows { r.present = false }
+    for d in list {
+        if d.id == host {
+            a.host_name = d.name.clone()
+            a.host_detail = d.detail.clone()
+            a.host_kind = d.kind
+        }
+        // The call side of a headset sounds like a phone line, so it is never offered.
+        if d.call_only { continue }
+        let known = false
+        for r in mut a.rows {
+            if r.id == d.id {
+                r.name = d.name.clone()
+                r.detail = d.detail.clone()
+                r.kind = d.kind
+                r.present = true
+                known = true
+            }
+        }
+        if !known {
+            // Headphones start switched on: sharing with them is why the app is open.
+            let on = d.kind == .Bluetooth || d.kind == .Headphones
+            a.rows.push(Row { id: d.id.clone(), name: d.name.clone(), detail: d.detail.clone(), kind: d.kind, present: true, on, volume: 100, delay: 0 })
+        }
+    }
+    a.host = host.clone()
+    a.host_level = level
+    a.host_muted = muted
+    a.ready = true
+}
+
+/// The requests that bring the audio in line with what is selected.
+pub fn App.settle(mut a: App) -> Vec<Ask> {
+    let asks: Vec<Ask> = []
+    let used: [bool; 9] = [true, false, false, false, false, false, false, false, false]
+    for r in a.rows { if r.slot > 0 { used[r.slot] = true } }
+    for i in 0..a.rows.len() {
+        let want = a.sharing && a.shown(i) && a.rows[i].on
+        if !want && a.rows[i].slot > 0 {
+            asks.push(.Close { slot: a.rows[i].slot })
+            used[a.rows[i].slot] = false
+            a.rows[i].slot = 0
+        }
+        if !want { a.rows[i].link = .Idle }
+    }
+    for i in 0..a.rows.len() {
+        let want = a.sharing && a.shown(i) && a.rows[i].on
+        if !want || a.rows[i].link != .Idle { continue }
+        let free: u64 = 0
+        for s in 1..9u64 { if free == 0 && !used[s] { free = s } }
+        if free == 0 {
+            a.rows[i].link = .Failed
+            continue
+        }
+        used[free] = true
+        a.rows[i].slot = free
+        a.rows[i].link = .Opening
+        a.uses += 1
+        a.rows[i].token = free + (a.uses << 8)
+        asks.push(.Open { token: a.rows[i].token, id: a.rows[i].id.clone(), volume: a.rows[i].volume, delay: a.rows[i].delay })
+    }
+    asks
+}
+
+pub fn App.opened(mut a: App, token: u64, ok: bool) {
+    for r in mut a.rows {
+        if r.token == token && r.link == .Opening {
+            r.link = if ok { .Live } else { .Failed }
+            if !ok { r.slot = 0 }
+        }
+    }
+}
+
+/// A listener's stream ended by itself: the headphones were switched off or walked away. It goes
+/// back in line and rejoins when Windows lists it again.
+pub fn App.lost(mut a: App, token: u64) {
+    for r in mut a.rows {
+        if r.token == token && r.slot > 0 {
+            r.slot = 0
+            r.link = .Idle
+            r.present = false
+        }
+    }
+}
+
+/// One line per device, for the settings file.
+pub fn App.save(a: App) -> str {
+    let out = "splitcast 1\n"
+    for r in a.rows { out.push("${r.id}\t${r.on}\t${r.volume}\t${r.delay}\t${r.name}\n") }
+    out
+}
+
+pub fn App.load(mut a: App, text: str) {
+    for line in text.lines() {
+        let f = line.split("\t")
+        if f.len() < 5 { continue }
+        let volume = std.num.parse_u64(f[2]) ?? 100
+        let delay = std.num.parse_u64(f[3]) ?? 0
+        a.rows.push(Row {
+            id: f[0].clone(), name: f[4].clone(), detail: "", kind: .Other, present: false, on: f[1] == "true"
+            volume: std.num.min(volume, 100), delay: std.num.min(delay, MAX_DELAY)
+        })
+    }
+}

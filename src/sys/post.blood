@@ -1,0 +1,81 @@
+/// How the threads talk: Windows message queues. Nothing is shared, so nothing needs a lock; a
+/// message that carries a block of memory hands over ownership of it.
+namespace splitcast.sys
+
+// To the audio thread.
+/// Follow this source. Carries a `Stream`.
+pub const A_SOURCE: u32 = 0x8100
+/// Start this listener: (token, `Stream`).
+pub const A_PLAY: u32 = 0x8101
+/// Let go of a slot, 0 being the source.
+pub const A_DROP: u32 = 0x8102
+/// (slot, 0 to 65536).
+pub const A_VOLUME: u32 = 0x8103
+/// (slot, frames).
+pub const A_DELAY: u32 = 0x8104
+/// 1 while someone can see the meter.
+pub const A_WATCH: u32 = 0x8105
+/// Ask for `W_LAG` and `W_FAULTS` for a slot.
+pub const A_REPORT: u32 = 0x8106
+pub const A_QUIT: u32 = 0x8107
+
+// To the control thread.
+pub const C_SCAN: u32 = 0x8200
+/// Check only the Windows output and its volume; answered only if they changed.
+pub const C_PEEK: u32 = 0x8201
+pub const C_SOURCE: u32 = 0x8202
+/// (token, block with volume, delay and device id).
+pub const C_OPEN: u32 = 0x8203
+/// (percent, muted).
+pub const C_VOLUME: u32 = 0x8204
+/// The audio thread is finished with this `Stream`.
+pub const C_DONE: u32 = 0x8205
+pub const C_QUIT: u32 = 0x8206
+
+// To the window, from the other threads.
+pub const W_DEVICES: u32 = 0x8010
+pub const W_SOURCE: u32 = 0x8011
+/// (token, opened).
+pub const W_OPENED: u32 = 0x8012
+/// A listener's device went away: (token).
+pub const W_LOST: u32 = 0x8013
+/// (0 to 65536).
+pub const W_LEVEL: u32 = 0x8014
+pub const W_LAG: u32 = 0x8015
+pub const W_FAULTS: u32 = 0x8016
+
+/// A block's size in bytes. An open stream: client, service, the silent client that keeps a source
+/// awake, its service, its buffer length, then the starting volume and delay.
+pub const STREAM: u64 = 56
+
+pub shareable extern service Threads {
+    fn create(sec: u64, stack: u64, f: std.ffi.CFn<fn(u64) -> u32>, arg: u64, flags: u32, mut id: u32) -> u64 = "CreateThread"
+    fn me() -> u32 = "GetCurrentThreadId"
+    fn tell(id: u32, m: u32, w: u64, l: u64) -> i32 = "PostThreadMessageW"
+    fn peek(msg: u64, h: u64, lo: u32, hi: u32, remove: u32) -> i32 = "PeekMessageW"
+}
+
+/// Sends the first message to a new thread, which has no queue until it first looks for one.
+pub fn greet(id: u32, m: u32, w: u64, l: u64) needs { Threads, Kernel } {
+    for _ in 0..2_000u64 {
+        if Threads.tell(id, m, w, l) != 0 { return }
+        Kernel.sleep(1)
+    }
+}
+
+/// Copies text into a block: its length in bytes, then the bytes.
+pub fn pack(s: str) -> u64 needs { std.Unsafe, Heap } {
+    let p = alloc(8 + s.len())
+    w64(p, s.len())
+    for i in 0..s.len() { w8(p + 8 + i, s.byte(i)) }
+    p
+}
+
+/// Reads a packed block back and frees it.
+pub fn unpack(p: u64) -> str needs { std.Unsafe, Heap } {
+    let n = r64(p)
+    let bytes: Vec<u8> = Vec.with_capacity(n)
+    for i in 0..n { bytes.push(r8(p + 8 + i)) }
+    free(p)
+    std.text.from_utf8(bytes) ?? ""
+}

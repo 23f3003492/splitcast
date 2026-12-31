@@ -1,0 +1,24 @@
+name: Install Blood
+description: Installs the pinned Blood compiler, checked against its published SHA-256. Clang comes with the runner.
+runs:
+  using: composite
+  steps:
+    - id: cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ${{ runner.temp }}\blood
+        key: blood-0.0.28-windows-x86_64
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: pwsh
+      run: |
+        $zip = Join-Path $env:RUNNER_TEMP 'blood.zip'
+        Invoke-WebRequest 'https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-windows-x86_64.zip' -OutFile $zip
+        $want = '096ab95093b94792736121437f43f5eed7a240d14030196c126db79dd1f6aa0b'
+        if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $want) { throw 'Blood download does not match its checksum' }
+        Expand-Archive $zip (Join-Path $env:RUNNER_TEMP 'blood')
+        Remove-Item $zip
+    - shell: pwsh
+      run: |
+        Join-Path $env:RUNNER_TEMP 'blood\bin' | Out-File $env:GITHUB_PATH -Append
+        'C:\Program Files\LLVM\bin' | Out-File $env:GITHUB_PATH -Append
+        'BLOOD_CC=C:\Program Files\LLVM\bin\clang.exe' | Out-File $env:GITHUB_ENV -Append

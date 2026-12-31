@@ -1,0 +1,351 @@
+/// Drawing with Direct2D and DirectWrite, in 96-dpi units; Direct2D scales to the monitor.
+///
+/// The window is a stack of layers: Windows' own acrylic blur at the back, then our tint, ambient
+/// light and a fine grain (drawn once and kept), then glass panels, then controls. Rendering is in
+/// software: frames are small and rare, and skipping the GPU keeps tens of megabytes out of memory.
+namespace splitcast.paint
+
+pub shareable extern service Factories {
+    fn d2d(kind: u32, iid: u64, options: u64, out: u64) -> i32 = "D2D1CreateFactory"
+    fn dwrite(kind: u32, iid: u64, out: u64) -> i32 = "DWriteCreateFactory"
+}
+
+/// Colours as 0xRRGGBB. Colour is saved for one meaning, sound is live; the rest is neutral.
+@derive(Copy) pub struct Theme {
+    pub back: u32
+    /// How much of the blurred desktop the tint covers.
+    pub cover: f32
+    pub text: u32
+    pub muted: u32
+    /// Glass is this colour at `glass` strength, with a brighter rim.
+    pub sheen: u32
+    pub glass: f32
+    pub rim: f32
+    pub track: f32
+    pub live: u32
+    pub on_live: u32
+    pub button: u32
+    pub on_button: u32
+    pub cool: u32
+    pub warm: u32
+    /// Strength of the ambient light at rest and when live.
+    pub dim: f32
+    pub lit: f32
+    pub dark: bool
+}
+
+pub fn Theme.pick(dark: bool) -> Theme {
+    if dark {
+        Theme {
+            back: 0x0A0C11, cover: 0.72, text: 0xF5F7FA, muted: 0xA3ACBA, sheen: 0xFFFFFF, glass: 0.06, rim: 0.20, track: 0.16
+            live: 0x5CE6C2, on_live: 0x04231B, button: 0xF5F7FA, on_button: 0x0A0C11
+            cool: 0x3A6BFF, warm: 0x16C8A8, dim: 0.20, lit: 0.40, dark
+        }
+    } else {
+        Theme {
+            back: 0xEEF1F6, cover: 0.82, text: 0x10141B, muted: 0x545E6E, sheen: 0xFFFFFF, glass: 0.62, rim: 0.95, track: 0.14
+            live: 0x00806A, on_live: 0xFFFFFF, button: 0x10141B, on_button: 0xFFFFFF
+            cool: 0x5B8CFF, warm: 0x2AD4B4, dim: 0.22, lit: 0.50, dark
+        }
+    }
+}
+
+/// The type scale. Four sizes: 28 for the state, 16 for names and actions, 14 to read, 12 for detail.
+@derive(Copy, Eq) pub enum Face { State, Action, Body, Detail, Icon, SmallIcon }
+@derive(Copy, Eq) pub enum Align { Left, Center, Right }
+
+pub struct Painter {
+    priv m: u64
+    priv factory: u64
+    priv write: u64
+    priv target: u64
+    priv brush: u64
+    priv formats: Vec<u64>
+    /// Kept layers: tint with light at rest, the extra light when live, and the pulse behind the
+    /// headline.
+    priv rest: u64
+    priv glow: u64
+    priv pulse: u64
+    /// Whether Windows is blurring the desktop behind the window.
+    pub blurred: bool
+}
+
+pub fn Painter.new() -> Painter needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.Files, Factories } {
+    // One scratch block: shapes at 0, colours at 64, out-pointers at 96, gradients at 128, text from 512.
+    let m = splitcast.sys.alloc(4_096)
+    let _ = Factories.d2d(0, splitcast.sys.guid(m, "06152247-6F50-465A-9245-118BFD3B6007"), 0, m + 96)
+    let factory = splitcast.sys.r64(m + 96)
+    let _ = Factories.dwrite(0, splitcast.sys.guid(m, "B859EE5A-D838-4B5B-A2E8-1ADC7D93DB48"), m + 104)
+    let write = splitcast.sys.r64(m + 104)
+    // Windows 10 has neither the variable font nor the Fluent icons.
+    let modern = splitcast.sys.exists("C:\\Windows\\Fonts\\SegUIVar.ttf")
+    let icons = if splitcast.sys.exists("C:\\Windows\\Fonts\\SegoeIcons.ttf") { "Segoe Fluent Icons" } else { "Segoe MDL2 Assets" }
+    let text = if modern { "Segoe UI Variable Text" } else { "Segoe UI" }
+    let display = if modern { "Segoe UI Variable Display" } else { "Segoe UI" }
+    let p = Painter { m, factory, write, target: 0, brush: 0, formats: [], rest: 0, glow: 0, pulse: 0, blurred: false }
+    p.format(display, 600, 28.0)
+    p.format(text, 600, 16.0)
+    p.format(text, 400, 14.0)
+    p.format(text, 400, 12.0)
+    p.format(icons, 400, 16.0)
+    p.format(icons, 400, 12.0)
+    p
+}
+
+priv fn Painter.format(mut p: Painter, family: str, weight: u64, size: f32) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com } {
+    let name = splitcast.sys.wstr(family)
+    let locale = splitcast.sys.wstr("")
+    let _ = splitcast.sys.Com.call_format(splitcast.sys.slot(p.write, 15), p.write, name, 0, weight, 0, 5, size, locale, p.m + 96)
+    let f = splitcast.sys.r64(p.m + 96)
+    // Centre vertically, keep to one line, and end long names with an ellipsis.
+    let _ = splitcast.sys.Com.call1(splitcast.sys.slot(f, 4), f, 2)
+    let _ = splitcast.sys.Com.call1(splitcast.sys.slot(f, 5), f, 1)
+    let _ = splitcast.sys.Com.call2(splitcast.sys.slot(p.write, 20), p.write, f, p.m + 104)
+    splitcast.sys.w32(p.m, 1)
+    splitcast.sys.w32(p.m + 4, 0)
+    splitcast.sys.w32(p.m + 8, 0)
+    let _ = splitcast.sys.Com.call2(splitcast.sys.slot(f, 9), f, p.m, splitcast.sys.r64(p.m + 104))
+    splitcast.sys.free(name)
+    splitcast.sys.free(locale)
+    p.formats.push(f)
+}
+
+/// Drops the surfaces; the next frame makes new ones. Used on a size or theme change.
+pub fn Painter.reset(mut p: Painter) needs { std.Unsafe, splitcast.sys.Com } {
+    for o in [p.rest, p.glow, p.pulse, p.brush, p.target] { splitcast.sys.release(o) }
+    p.rest = 0
+    p.glow = 0
+    p.pulse = 0
+    p.brush = 0
+    p.target = 0
+}
+
+/// Starts a frame. False if there is no surface to draw on.
+pub fn Painter.begin(mut p: Painter, window: u64, t: Theme) -> bool needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.User } {
+    if p.target == 0 && !p.open(window, t) { return false }
+    let _ = splitcast.sys.Com.call0(splitcast.sys.slot(p.target, 48), p.target)
+    true
+}
+
+priv fn Painter.open(mut p: Painter, window: u64, t: Theme) -> bool needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.User } {
+    let _ = splitcast.sys.User.client_rect(window, p.m)
+    let pw = splitcast.sys.r32(p.m + 8)
+    let ph = splitcast.sys.r32(p.m + 12)
+    let dpi = splitcast.sys.User.dpi(window).to_f32()
+    // A software surface, 32-bit with premultiplied alpha so the blur behind shows through, that
+    // keeps its contents so the meter can redraw only itself.
+    splitcast.sys.w32(p.m, 1)
+    splitcast.sys.w32(p.m + 4, 87)
+    splitcast.sys.w32(p.m + 8, 1)
+    splitcast.sys.wf(p.m + 12, dpi)
+    splitcast.sys.wf(p.m + 16, dpi)
+    splitcast.sys.w32(p.m + 20, 0)
+    splitcast.sys.w32(p.m + 24, 0)
+    splitcast.sys.w64(p.m + 32, window)
+    splitcast.sys.w32(p.m + 40, pw)
+    splitcast.sys.w32(p.m + 44, ph)
+    splitcast.sys.w32(p.m + 48, 1)
+    if splitcast.sys.Com.call3(splitcast.sys.slot(p.factory, 14), p.factory, p.m, p.m + 32, p.m + 96) < 0 { return false }
+    p.target = splitcast.sys.r64(p.m + 96)
+    // Grey anti-aliasing: ClearType needs an opaque background.
+    let _ = splitcast.sys.Com.call1(splitcast.sys.slot(p.target, 34), p.target, 2)
+    let _ = splitcast.sys.Com.call3(splitcast.sys.slot(p.target, 8), p.target, p.color(t.text, 1.0), 0, p.m + 96)
+    p.brush = splitcast.sys.r64(p.m + 96)
+
+    let w = pw.to_f32() * 96.0 / dpi
+    let h = ph.to_f32() * 96.0 / dpi
+    let screen = p.target
+    let cover: f32 = if p.blurred { t.cover } else { 1.0 }
+    p.target = p.layer(screen, w, h, pw, ph)
+    let _ = splitcast.sys.Com.call1(splitcast.sys.slot(p.target, 47), p.target, p.color(t.back, cover))
+    p.light(0.0, 0.0, w, h, w * 0.1, -32.0, 400.0, 400.0, t.cool, t.dim)
+    p.light(0.0, 0.0, w, h, w * 1.05, h * 0.6, 360.0, 360.0, t.warm, t.dim * 0.5)
+    p.grain(w, h, t.dark)
+    p.rest = p.finish()
+    // Light has no fine detail, so these two are kept at a fraction of the size.
+    p.target = p.layer(screen, w, h, pw / 6, ph / 6)
+    p.light(0.0, 0.0, w, h, w * 0.95, -24.0, 440.0, 440.0, t.warm, t.lit)
+    p.light(0.0, 0.0, w, h, 0.0, 96.0, 360.0, 360.0, t.cool, t.lit * 0.7)
+    p.light(0.0, 0.0, w, h, w * 0.5, h + 48.0, 320.0, 280.0, t.warm, t.lit * 0.5)
+    p.glow = p.finish()
+    p.target = p.layer(screen, w, h, pw / 6, ph / 6)
+    // Ends inside the strip that is redrawn with the sound, so its edge never shows.
+    p.light(0.0, 0.0, w, h, w * 0.6, 164.0, 240.0, 34.0, t.warm, t.lit * 1.4)
+    p.pulse = p.finish()
+    p.target = screen
+    true
+}
+
+/// An off-screen surface covering w by h in `pw` by `ph` pixels, ready to draw on.
+priv fn Painter.layer(p: Painter, screen: u64, w: f32, h: f32, pw: u32, ph: u32) -> u64 needs { std.Unsafe, splitcast.sys.Com } {
+    splitcast.sys.wf(p.m, w)
+    splitcast.sys.wf(p.m + 4, h)
+    splitcast.sys.w32(p.m + 8, pw)
+    splitcast.sys.w32(p.m + 12, ph)
+    let _ = splitcast.sys.Com.call5(splitcast.sys.slot(screen, 12), screen, p.m, p.m + 8, 0, 0, p.m + 96)
+    let l = splitcast.sys.r64(p.m + 96)
+    let _ = splitcast.sys.Com.call0(splitcast.sys.slot(l, 48), l)
+    let _ = splitcast.sys.Com.call1(splitcast.sys.slot(l, 47), l, p.color(0, 0.0))
+    l
+}
+
+/// Ends the current off-screen surface and returns its picture.
+priv fn Painter.finish(p: Painter) -> u64 needs { std.Unsafe, splitcast.sys.Com } {
+    let _ = splitcast.sys.Com.call2(splitcast.sys.slot(p.target, 49), p.target, 0, 0)
+    let _ = splitcast.sys.Com.call1(splitcast.sys.slot(p.target, 57), p.target, p.m + 96)
+    let bitmap = splitcast.sys.r64(p.m + 96)
+    splitcast.sys.release(p.target)
+    bitmap
+}
+
+pub fn Painter.end(mut p: Painter) needs { std.Unsafe, splitcast.sys.Com } {
+    if splitcast.sys.Com.call2(splitcast.sys.slot(p.target, 49), p.target, 0, 0) < 0 { p.reset() }
+}
+
+/// Lays down the back layers inside a rectangle: `live` is how far the lights are up, `beat` how
+/// loud the sound is right now.
+pub fn Painter.ambient(p: Painter, x: f32, y: f32, w: f32, h: f32, live: f32, beat: f32) needs { std.Unsafe, splitcast.sys.Com } {
+    p.clip(x, y, w, h)
+    let _ = splitcast.sys.Com.call1(splitcast.sys.slot(p.target, 47), p.target, p.color(0, 0.0))
+    for (picture, strength, filter) in [(p.rest, 1.0f32, 0u64), (p.glow, live, 1), (p.pulse, beat, 1)] {
+        if strength > 0.0 { let _ = splitcast.sys.Com.call_bitmap(splitcast.sys.slot(p.target, 26), p.target, picture, 0, strength, filter, 0) }
+    }
+    p.unclip()
+}
+
+priv fn Painter.put_color(p: Painter, at: u64, c: u32, alpha: f32) needs { std.Unsafe } {
+    splitcast.sys.wf(at, ((c >> 16) & 255).to_f32() / 255.0)
+    splitcast.sys.wf(at + 4, ((c >> 8) & 255).to_f32() / 255.0)
+    splitcast.sys.wf(at + 8, (c & 255).to_f32() / 255.0)
+    splitcast.sys.wf(at + 12, alpha)
+}
+
+priv fn Painter.color(p: Painter, c: u32, alpha: f32) -> u64 needs { std.Unsafe } {
+    p.put_color(p.m + 64, c, alpha)
+    p.m + 64
+}
+
+priv fn Painter.ink(p: Painter, c: u32, alpha: f32) -> u64 needs { std.Unsafe, splitcast.sys.Com } {
+    let _ = splitcast.sys.Com.call1(splitcast.sys.slot(p.brush, 8), p.brush, p.color(c, alpha))
+    p.brush
+}
+
+/// A gradient brush running through `stops` of (position, strength) in one colour. `method` is the
+/// Direct2D call that makes it, whose geometry is already at `m + 128`.
+priv fn Painter.gradient(p: Painter, method: u64, c: u32, stops: [(f32, f32)]) -> u64 needs { std.Unsafe, splitcast.sys.Com } {
+    for i in 0..stops.len() {
+        let at = p.m + 192 + i * 20
+        splitcast.sys.wf(at, stops[i].0)
+        p.put_color(at + 4, c, stops[i].1)
+    }
+    let _ = splitcast.sys.Com.call5(splitcast.sys.slot(p.target, 9), p.target, p.m + 192, stops.len(), 0, 0, p.m + 96)
+    let list = splitcast.sys.r64(p.m + 96)
+    let _ = splitcast.sys.Com.call4(splitcast.sys.slot(p.target, method), p.target, p.m + 128, 0, list, p.m + 96)
+    splitcast.sys.release(list)
+    splitcast.sys.r64(p.m + 96)
+}
+
+/// A soft light centred at (cx, cy), falling off smoothly to nothing at its radii.
+priv fn Painter.light(p: Painter, x: f32, y: f32, w: f32, h: f32, cx: f32, cy: f32, rx: f32, ry: f32, c: u32, strength: f32) needs { std.Unsafe, splitcast.sys.Com } {
+    splitcast.sys.wf(p.m + 128, cx)
+    splitcast.sys.wf(p.m + 132, cy)
+    splitcast.sys.wf(p.m + 136, 0.0)
+    splitcast.sys.wf(p.m + 140, 0.0)
+    splitcast.sys.wf(p.m + 144, rx)
+    splitcast.sys.wf(p.m + 148, ry)
+    let s = strength
+    let b = p.gradient(11, c, [(0.0, s), (0.25, s * 0.74), (0.5, s * 0.35), (0.75, s * 0.09), (1.0, 0.0)])
+    let _ = splitcast.sys.Com.call2(splitcast.sys.slot(p.target, 17), p.target, p.shape(x, y, w, h, 0.0), b)
+    splitcast.sys.release(b)
+}
+
+/// Fine noise over the light: gives the glass its texture and hides banding in the gradients.
+priv fn Painter.grain(p: Painter, w: f32, h: f32, dark: bool) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com } {
+    let pixels = splitcast.sys.alloc(128 * 128 * 4)
+    let seed: u32 = 0x9E37_79B9
+    for i in 0..16_384u64 {
+        seed = seed ^ ((seed & 0x0007_FFFF) << 13)
+        seed = seed ^ (seed >> 17)
+        seed = seed ^ ((seed & 0x07FF_FFFF) << 5)
+        // Premultiplied white or black at 0 to 3 of 255.
+        let a = (seed >> 24) & 3
+        let v = if (seed & 1) == 0 { a } else { 0 }
+        splitcast.sys.w32(pixels + i * 4, (a << 24) | (v << 16) | (v << 8) | v)
+    }
+    splitcast.sys.w32(p.m, 87)
+    splitcast.sys.w32(p.m + 4, 1)
+    splitcast.sys.wf(p.m + 8, 96.0)
+    splitcast.sys.wf(p.m + 12, 96.0)
+    let _ = splitcast.sys.Com.call5(splitcast.sys.slot(p.target, 4), p.target, 0x0000_0080_0000_0080, pixels, 512, p.m, p.m + 96)
+    let bitmap = splitcast.sys.r64(p.m + 96)
+    splitcast.sys.w32(p.m, 1)
+    splitcast.sys.w32(p.m + 4, 1)
+    splitcast.sys.w32(p.m + 8, 0)
+    let _ = splitcast.sys.Com.call4(splitcast.sys.slot(p.target, 7), p.target, bitmap, p.m, 0, p.m + 96)
+    let b = splitcast.sys.r64(p.m + 96)
+    let _ = splitcast.sys.Com.call2(splitcast.sys.slot(p.target, 17), p.target, p.shape(0.0, 0.0, w, h, 0.0), b)
+    splitcast.sys.release(b)
+    splitcast.sys.release(bitmap)
+    splitcast.sys.free(pixels)
+}
+
+/// A sheet of glass: a faint sheen, brighter towards the top, with a rim that catches the light.
+pub fn Painter.glass(p: Painter, x: f32, y: f32, w: f32, h: f32, r: f32, t: Theme, lift: f32 = 1.0) needs { std.Unsafe, splitcast.sys.Com } {
+    p.down(y, h)
+    let fill = p.gradient(10, t.sheen, [(0.0, t.glass * lift * 1.35), (1.0, t.glass * lift * 0.8)])
+    let _ = splitcast.sys.Com.call2(splitcast.sys.slot(p.target, 19), p.target, p.shape(x, y, w, h, r), fill)
+    splitcast.sys.release(fill)
+    p.down(y, h)
+    let rim = p.gradient(10, t.sheen, [(0.0, t.rim * lift), (0.4, t.rim * lift * 0.35), (1.0, t.rim * lift * 0.25)])
+    let _ = splitcast.sys.Com.call_stroke(splitcast.sys.slot(p.target, 18), p.target, p.shape(x + 0.5, y + 0.5, w - 1.0, h - 1.0, r - 0.5), rim, 1.0, 0)
+    splitcast.sys.release(rim)
+}
+
+priv fn Painter.down(p: Painter, y: f32, h: f32) needs { std.Unsafe } {
+    splitcast.sys.wf(p.m + 128, 0.0)
+    splitcast.sys.wf(p.m + 132, y)
+    splitcast.sys.wf(p.m + 136, 0.0)
+    splitcast.sys.wf(p.m + 140, y + h)
+}
+
+priv fn Painter.shape(p: Painter, x: f32, y: f32, w: f32, h: f32, r: f32) -> u64 needs { std.Unsafe } {
+    splitcast.sys.wf(p.m, x)
+    splitcast.sys.wf(p.m + 4, y)
+    splitcast.sys.wf(p.m + 8, x + w)
+    splitcast.sys.wf(p.m + 12, y + h)
+    splitcast.sys.wf(p.m + 16, r)
+    splitcast.sys.wf(p.m + 20, r)
+    p.m
+}
+
+pub fn Painter.fill(p: Painter, x: f32, y: f32, w: f32, h: f32, r: f32, c: u32, alpha: f32 = 1.0) needs { std.Unsafe, splitcast.sys.Com } {
+    let _ = splitcast.sys.Com.call2(splitcast.sys.slot(p.target, 19), p.target, p.shape(x, y, w, h, r), p.ink(c, alpha))
+}
+
+pub fn Painter.outline(p: Painter, x: f32, y: f32, w: f32, h: f32, r: f32, c: u32, width: f32) needs { std.Unsafe, splitcast.sys.Com } {
+    let _ = splitcast.sys.Com.call_stroke(splitcast.sys.slot(p.target, 18), p.target, p.shape(x, y, w, h, r), p.ink(c, 1.0), width, 0)
+}
+
+pub fn Painter.line(p: Painter, x0: f32, y0: f32, x1: f32, y1: f32, c: u32, width: f32) needs { std.Unsafe, splitcast.sys.Com } {
+    let _ = p.shape(x0, y0, x1 - x0, y1 - y0, 0.0)
+    let from = splitcast.sys.r64(p.m)
+    let to = splitcast.sys.r64(p.m + 8)
+    let _ = splitcast.sys.Com.call_line(splitcast.sys.slot(p.target, 15), p.target, from, to, p.ink(c, 1.0), width, 0)
+}
+
+/// Keeps drawing inside a rectangle until `unclip`.
+pub fn Painter.clip(p: Painter, x: f32, y: f32, w: f32, h: f32) needs { std.Unsafe, splitcast.sys.Com } {
+    let _ = splitcast.sys.Com.call2(splitcast.sys.slot(p.target, 45), p.target, p.shape(x, y, w, h, 0.0), 1)
+}
+pub fn Painter.unclip(p: Painter) needs { std.Unsafe, splitcast.sys.Com } {
+    let _ = splitcast.sys.Com.call0(splitcast.sys.slot(p.target, 46), p.target)
+}
+
+pub fn Painter.text(p: Painter, s: str, face: Face, align: Align, x: f32, y: f32, w: f32, h: f32, c: u32) needs { std.Unsafe, splitcast.sys.Com } {
+    let f = p.formats[match face { .State => 0, .Action => 1, .Body => 2, .Detail => 3, .Icon => 4, .SmallIcon => 5 }]
+    let _ = splitcast.sys.Com.call1(splitcast.sys.slot(f, 3), f, match align { .Left => 0, .Right => 1, .Center => 2 })
+    let units = std.utf16.utf8_to_utf16(s)
+    let n = std.num.min(units.len(), 1_024)
+    for i in 0..n { splitcast.sys.w16(p.m + 512 + i * 2, units[i]) }
+    let _ = splitcast.sys.Com.call7(splitcast.sys.slot(p.target, 27), p.target, p.m + 512, n, f, p.shape(x, y, w, h, 0.0), p.ink(c, 1.0), 0, 0)
+}

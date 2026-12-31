@@ -1,0 +1,166 @@
+/// The signal path: one shared history of what the PC is playing, and a reader per headphone that
+/// can sit at any distance behind it and run very slightly fast or slow.
+namespace splitcast.dsp
+
+pub const RATE: u64 = 48_000
+/// History length in frames (1.4 s). A power of two, so wrapping is a mask.
+pub const HISTORY: u64 = 65_536
+priv const MASK: u64 = 65_535
+
+/// Windowed-sinc interpolation: 32 taps at 256 sub-sample phases.
+priv const TAPS: u64 = 32
+priv const PHASES: u64 = 256
+priv const FADE: u32 = 384
+
+/// Largest speed change used to follow a device clock: 0.2%, about 3 cents, which is inaudible.
+priv const MAX_TRIM: f64 = 0.002
+/// Trim per frame of error. Pulls a 1 ms error in over about ten seconds.
+priv const GAIN: f64 = 0.000002
+/// Errors past this many frames (15 ms) are jumped with a crossfade, not chased.
+priv const JUMP: f64 = 720.0
+
+pub struct History {
+    priv data: Vec<f32>
+    /// Frames written since the start; the newest frame is `written - 1`.
+    pub written: u64
+}
+
+pub fn History.new() -> History {
+    // Starting one full history in means every reader can look back into silence.
+    History { data: Vec.filled(HISTORY * 2, 0.0), written: HISTORY }
+}
+
+pub fn History.push(mut h: History, l: f32, r: f32) {
+    let at = (h.written & MASK) * 2
+    h.data[at] = l
+    h.data[at + 1] = r
+    h.written += 1
+}
+
+pub struct Kernel { priv table: Vec<f32> }
+
+pub fn Kernel.new() -> Kernel {
+    let table: Vec<f32> = Vec.with_capacity((PHASES + 1) * TAPS)
+    let pi: f64 = 3.141592653589793
+    for p in 0..=PHASES {
+        let frac = p.to_f64() / PHASES.to_f64()
+        let row: Vec<f64> = []
+        let sum: f64 = 0.0
+        for k in 0..TAPS {
+            let x = k.to_f64() - 15.0 - frac
+            let s = if std.f64.abs(x) < 0.0000001 { 1.0 } else { std.f64.sin(pi * x) / (pi * x) }
+            // Blackman-Harris window over the 32-sample span.
+            let u = (x + 16.0) / 32.0
+            let w = 0.35875 - 0.48829 * std.f64.cos(2.0 * pi * u) + 0.14128 * std.f64.cos(4.0 * pi * u)
+                - 0.01168 * std.f64.cos(6.0 * pi * u)
+            row.push(s * w)
+            sum += s * w
+        }
+        for v in row { table.push((v / sum).to_f32()) }
+    }
+    Kernel { table }
+}
+
+/// The history at a fractional frame position.
+pub fn sample(h: History, k: Kernel, pos: f64) -> (f32, f32) {
+    let base = pos.to_u64()
+    let phase = (pos - base.to_f64()) * PHASES.to_f64()
+    let p = phase.to_u64()
+    let t = (phase - p.to_f64()).to_f32()
+    let a = k.table[p * TAPS..(p + 1) * TAPS]
+    let b = k.table[(p + 1) * TAPS..(p + 2) * TAPS]
+    let l: f32 = 0.0
+    let r: f32 = 0.0
+    for i in 0..TAPS {
+        let c = a[i] + (b[i] - a[i]) * t
+        let at = ((base + i - 15) & MASK) * 2
+        l += h.data[at] * c
+        r += h.data[at + 1] * c
+    }
+    (l, r)
+}
+
+/// One headphone's place in the history.
+@derive(Copy)
+pub struct Reader {
+    pub pos: f64
+    /// Smoothed distance behind the source, in frames, including what the device has buffered.
+    pub lag: f64
+    pub speed: f64
+    pub jumps: u64
+    priv old: f64
+    priv fade: u32
+    priv gain: f32
+    /// Seconds of silence left while a new listener finds its exact place.
+    priv warm: f64
+}
+
+/// A reader that starts `target` frames behind the newest audio, fading in from silence.
+pub fn Reader.start(h: History, target: f64) -> Reader {
+    Reader { pos: h.written.to_f64() - target, lag: target, speed: 1.0, jumps: 0, old: 0.0, fade: 0, gain: 0.0, warm: 0.8 }
+}
+
+/// A reader that plays at once, for a listener coming back after a silence.
+pub fn Reader.resume(h: History, target: f64) -> Reader {
+    let r = Reader.start(h, target)
+    r.warm = 0.0
+    r
+}
+
+/// Steers towards `target` frames of lag. `queued` is what the device still has to play, `dt` the
+/// seconds since the last call. Small errors bend the speed; big ones (a new delay setting, a
+/// stall) move at once under a short crossfade.
+pub fn Reader.steer(mut r: Reader, h: History, queued: u64, target: f64, dt: f64) {
+    let now = h.written.to_f64() - r.pos + queued.to_f64()
+    // Block sizes make each reading wobble, so steer by a two-second average (quicker at first).
+    r.lag += (now - r.lag) * std.f64.min(dt / if r.warm > 0.0 { 0.25 } else { 2.0 }, 1.0)
+    let err = r.lag - target
+    if r.warm > 0.0 {
+        r.warm -= dt
+        if r.warm <= 0.0 {
+            r.pos += err
+            r.lag = target
+        }
+        return
+    }
+    if std.f64.abs(err) > JUMP || std.f64.abs(now - target) > 4_800.0 {
+        r.old = r.pos
+        r.fade = FADE
+        r.pos = h.written.to_f64() - target + queued.to_f64()
+        r.lag = target
+        r.jumps += 1
+        r.speed = 1.0
+    } else {
+        r.speed = 1.0 + std.f64.clamp(err * GAIN, -MAX_TRIM, MAX_TRIM)
+    }
+}
+
+/// Moves the target by `delta` frames right away, so a delay slider answers while it is dragged.
+pub fn Reader.shift(mut r: Reader, delta: f64) {
+    r.old = r.pos
+    r.fade = FADE
+    r.pos -= delta
+    r.lag += delta
+}
+
+/// How many frames can be read before running past the newest audio.
+pub fn Reader.ready(r: Reader, h: History) -> u64 {
+    let room = (h.written.to_f64() - r.pos - 18.0) / r.speed
+    if room > 0.0 { room.to_u64() } else { 0 }
+}
+
+/// The next output frame at `volume`, which is approached smoothly so changes never click.
+pub fn Reader.next(mut r: Reader, h: History, k: Kernel, volume: f32) -> (f32, f32) {
+    let (l, rr) = sample(h, k, r.pos)
+    if r.fade > 0 {
+        let mix = r.fade.to_f32() / FADE.to_f32()
+        let (ol, or) = sample(h, k, r.old)
+        l += (ol - l) * mix
+        rr += (or - rr) * mix
+        r.old += r.speed
+        r.fade -= 1
+    }
+    r.gain += (if r.warm > 0.0 { 0.0 } else { volume } - r.gain) * 0.002
+    r.pos += r.speed
+    (l * r.gain, rr * r.gain)
+}

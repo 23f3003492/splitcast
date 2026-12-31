@@ -1,0 +1,115 @@
+/// The control thread: does the slow device work the window asks for and reports back.
+namespace splitcast.control
+
+pub shareable extern service Entry {
+    @c_symbol("splitcast_control")
+    fn control() -> std.ffi.CFn<fn(u64) -> u32>
+}
+
+/// Thread entry. `window` is where answers go.
+@c_fn("splitcast_control")
+pub fn splitcast_control(window: u64) -> u32 {
+    provide { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.Ole, splitcast.sys.Kernel, splitcast.sys.User, splitcast.sys.Threads, splitcast.engine.Entry } {
+        run(window)
+    }
+    0
+}
+
+/// Starts the audio side for `window`: (control thread handle, id).
+pub fn start(window: u64) -> (u64, u32) needs { splitcast.sys.Threads, Entry } {
+    let id: u32 = 0
+    let h = splitcast.sys.Threads.create(0, 0, Entry.control(), window, 0, mut id)
+    (h, id)
+}
+
+priv fn run(window: u64) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.Ole, splitcast.sys.Kernel, splitcast.sys.User, splitcast.sys.Threads, splitcast.engine.Entry } {
+    let _ = splitcast.sys.Ole.co_init(0, 0)
+    let f = splitcast.devices.Finder.new() catch { NotFound {} => { return } }
+    let event = splitcast.sys.Kernel.create_event(0, 0, 0, 0)
+    let arg = splitcast.sys.alloc(24)
+    splitcast.sys.w64(arg, window)
+    splitcast.sys.w32(arg + 8, splitcast.sys.Threads.me())
+    splitcast.sys.w64(arg + 16, event)
+    let audio: u32 = 0
+    let thread = splitcast.sys.Threads.create(0, 0, splitcast.engine.Entry.audio(), arg, 0, mut audio)
+    splitcast.sys.greet(audio, splitcast.sys.A_WATCH, 0, 0)
+
+    let m = splitcast.sys.alloc(48)
+    let seen = ""
+    // The device we last muted, so it is never left silent if Windows moves to another.
+    let hushed = ""
+    while splitcast.sys.User.get_message(m, 0, 0, 0) > 0 {
+        let id = splitcast.sys.r32(m + 8)
+        let w = splitcast.sys.r64(m + 16)
+        let l = splitcast.sys.r64(m + 24)
+        match id {
+            splitcast.sys.C_SCAN | splitcast.sys.C_PEEK => {
+                let host = f.default_id()
+                let (level, muted) = f.volume(host)
+                let head = "$host\t${std.f32.round(level * 100.0).to_u64()}\t$muted\n"
+                if id == splitcast.sys.C_SCAN || head != seen {
+                    seen = head.clone()
+                    for d in f.list() { head.push(d.line()) }
+                    let _ = splitcast.sys.User.post(window, splitcast.sys.W_DEVICES, 0, splitcast.sys.pack(head))
+                }
+            }
+            splitcast.sys.C_SOURCE => {
+                let host = f.default_id()
+                let s = if host.is_empty() { 0 } else { open_source(f, host, event) }
+                if s != 0 { let _ = splitcast.sys.Threads.tell(audio, splitcast.sys.A_SOURCE, 0, s) }
+                let _ = splitcast.sys.User.post(window, splitcast.sys.W_SOURCE, if s != 0 { 1 } else { 0 }, 0)
+            }
+            splitcast.sys.C_OPEN => {
+                let volume = splitcast.sys.r64(l)
+                let delay = splitcast.sys.r64(l + 8)
+                let device = splitcast.sys.unpack(splitcast.sys.r64(l + 16))
+                splitcast.sys.free(l)
+                let (c, s, _) = f.open(device, false, 0)
+                if c != 0 {
+                    let b = splitcast.sys.alloc(splitcast.sys.STREAM)
+                    splitcast.sys.w64(b, c)
+                    splitcast.sys.w64(b + 8, s)
+                    splitcast.sys.w64(b + 40, volume)
+                    splitcast.sys.w64(b + 48, delay)
+                    let _ = splitcast.sys.Threads.tell(audio, splitcast.sys.A_PLAY, w, b)
+                }
+                let _ = splitcast.sys.User.post(window, splitcast.sys.W_OPENED, w, if c != 0 { 1 } else { 0 })
+            }
+            splitcast.sys.C_VOLUME => {
+                let host = f.default_id()
+                f.set_volume(host, w.to_f32() / 100.0, l != 0)
+                if !hushed.is_empty() && hushed != host { f.set_volume(hushed, f.volume(hushed).0, false) }
+                hushed = if l != 0 { host.clone() } else { "" }
+            }
+            splitcast.sys.C_DONE => close(l)
+            splitcast.sys.C_QUIT => { break }
+            // Everything meant for the audio thread passes through here, in order.
+            _ => { let _ = splitcast.sys.Threads.tell(audio, id, w, l) }
+        }
+    }
+    let _ = splitcast.sys.Threads.tell(audio, splitcast.sys.A_QUIT, 0, 0)
+    let _ = splitcast.sys.Kernel.wait(thread, 3_000)
+    while splitcast.sys.Threads.peek(m, 0, splitcast.sys.C_DONE, splitcast.sys.C_DONE, 1) != 0 { close(splitcast.sys.r64(m + 24)) }
+}
+
+priv fn close(stream: u64) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com } {
+    splitcast.devices.close(splitcast.sys.r64(stream), splitcast.sys.r64(stream + 8))
+    splitcast.devices.close(splitcast.sys.r64(stream + 16), splitcast.sys.r64(stream + 24))
+    splitcast.sys.free(stream)
+}
+
+priv fn open_source(f: splitcast.devices.Finder, host: str, event: u64) -> u64 needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com } {
+    let (c2, s2, n2) = f.open(host, false, 0)
+    let (c, s, _) = f.open(host, true, event)
+    if c == 0 {
+        splitcast.devices.close(c2, s2)
+        return 0
+    }
+    let b = splitcast.sys.alloc(splitcast.sys.STREAM)
+    splitcast.sys.w64(b, c)
+    splitcast.sys.w64(b + 8, s)
+    splitcast.sys.w64(b + 16, c2)
+    splitcast.sys.w64(b + 24, s2)
+    splitcast.sys.w64(b + 32, n2)
+    b
+}

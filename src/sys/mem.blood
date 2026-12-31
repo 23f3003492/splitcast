@@ -1,0 +1,44 @@
+/// Raw memory for talking to Windows: zeroed blocks and typed reads and writes by address.
+namespace splitcast.sys
+
+pub shareable extern service Heap {
+    fn process_heap() -> u64 = "GetProcessHeap"
+    fn heap_alloc(heap: u64, flags: u32, bytes: u64) -> u64 = "HeapAlloc"
+    fn heap_free(heap: u64, flags: u32, p: u64) -> i32 = "HeapFree"
+}
+
+/// A zeroed block that lives until `free`.
+pub fn alloc(n: u64) -> u64 needs { Heap } {
+    let p = Heap.heap_alloc(Heap.process_heap(), 8, n)
+    assert p != 0
+    p
+}
+pub fn free(p: u64) needs { Heap } {
+    if p != 0 { let _ = Heap.heap_free(Heap.process_heap(), 0, p) }
+}
+
+pub fn r8(p: u64) -> u8 needs { std.Unsafe } { std.ffi.Ptr.from_raw<u8>(p).read() }
+pub fn r16(p: u64) -> u16 needs { std.Unsafe } { std.ffi.Ptr.from_raw<u16>(p).read() }
+pub fn r32(p: u64) -> u32 needs { std.Unsafe } { std.ffi.Ptr.from_raw<u32>(p).read() }
+pub fn ri(p: u64) -> i32 needs { std.Unsafe } { std.ffi.Ptr.from_raw<i32>(p).read() }
+pub fn r64(p: u64) -> u64 needs { std.Unsafe } { std.ffi.Ptr.from_raw<u64>(p).read() }
+pub fn rf(p: u64) -> f32 needs { std.Unsafe } { std.ffi.Ptr.from_raw<f32>(p).read() }
+pub fn w8(p: u64, v: u8) needs { std.Unsafe } { std.ffi.MutPtr.from_raw<u8>(p).write(v) }
+pub fn w16(p: u64, v: u16) needs { std.Unsafe } { std.ffi.MutPtr.from_raw<u16>(p).write(v) }
+pub fn w32(p: u64, v: u32) needs { std.Unsafe } { std.ffi.MutPtr.from_raw<u32>(p).write(v) }
+pub fn w64(p: u64, v: u64) needs { std.Unsafe } { std.ffi.MutPtr.from_raw<u64>(p).write(v) }
+pub fn wf(p: u64, v: f32) needs { std.Unsafe } { std.ffi.MutPtr.from_raw<f32>(p).write(v) }
+
+/// Copies a NUL-terminated UTF-16 string out of Windows memory.
+pub fn read_wstr(p: u64) -> str needs { std.Unsafe } {
+    let units: Vec<u16> = []
+    if p != 0 {
+        loop (i: u64 = 0) {
+            let u = r16(p + i * 2)
+            if u == 0 || i >= 1024 { break }
+            units.push(u)
+            continue(i + 1)
+        }
+    }
+    std.utf16.utf16_to_utf8_lossy(units.view_of())
+}

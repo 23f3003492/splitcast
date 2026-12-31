@@ -1,0 +1,33 @@
+/// The kernel calls the engine needs: events, threads priorities and clocks.
+namespace splitcast.sys
+
+pub shareable extern service Kernel {
+    fn create_event(attr: u64, manual: i32, initial: i32, name: u64) -> u64 = "CreateEventW"
+    fn close(h: u64) -> i32 = "CloseHandle"
+    fn wait(h: u64, ms: u32) -> u32 = "WaitForSingleObject"
+    /// Waits for one event or any message.
+    fn wait_any(n: u32, mut h: u64, ms: u32, wake: u32, flags: u32) -> u32 = "MsgWaitForMultipleObjectsEx"
+    fn sleep(ms: u32) = "Sleep"
+    fn qpc(mut t: u64) -> i32 = "QueryPerformanceCounter"
+    fn qpf(mut t: u64) -> i32 = "QueryPerformanceFrequency"
+    fn mm_priority(name: u64, mut index: u32) -> u64 = "AvSetMmThreadCharacteristicsW"
+}
+
+pub const FOREVER: u32 = 0xFFFF_FFFF
+
+/// Seconds on the performance counter.
+pub fn seconds() -> f64 needs { Kernel } {
+    let t: u64 = 0
+    let f: u64 = 1
+    let _ = Kernel.qpc(mut t)
+    let _ = Kernel.qpf(mut f)
+    t.to_f64() / f.to_f64()
+}
+
+/// A NUL-terminated UTF-16 copy of `s` that the caller frees.
+pub fn wstr(s: str) -> u64 needs { std.Unsafe, Heap } {
+    let units = std.utf16.utf8_to_utf16(s)
+    let p = alloc((units.len() + 1) * 2)
+    for i in 0..units.len() { w16(p + i * 2, units[i]) }
+    p
+}

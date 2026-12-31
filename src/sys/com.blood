@@ -1,0 +1,64 @@
+/// COM calls without C glue: every method is a function pointer in the object's vtable.
+/// Win64 passes each integer or pointer argument in its own 8-byte slot, so `u64` fits them all.
+namespace splitcast.sys
+
+pub shareable extern service Com {
+    @indirect fn call0(fp: u64, this: u64) -> i32
+    @indirect fn call1(fp: u64, this: u64, a: u64) -> i32
+    @indirect fn call2(fp: u64, this: u64, a: u64, b: u64) -> i32
+    @indirect fn call3(fp: u64, this: u64, a: u64, b: u64, c: u64) -> i32
+    @indirect fn call4(fp: u64, this: u64, a: u64, b: u64, c: u64, d: u64) -> i32
+    @indirect fn call5(fp: u64, this: u64, a: u64, b: u64, c: u64, d: u64, e: u64) -> i32
+    @indirect fn call6(fp: u64, this: u64, a: u64, b: u64, c: u64, d: u64, e: u64, f: u64) -> i32
+    @indirect fn call7(fp: u64, this: u64, a: u64, b: u64, c: u64, d: u64, e: u64, f: u64, g: u64) -> i32
+    /// `DrawRoundedRectangle`: shape, brush, width, style.
+    @indirect fn call_stroke(fp: u64, this: u64, shape: u64, brush: u64, width: f32, style: u64) -> i32
+    /// `CreateTextFormat`: the size is the only float among pointers and enums.
+    @indirect fn call_format(fp: u64, this: u64, family: u64, fonts: u64, weight: u64, style: u64, stretch: u64, size: f32, locale: u64, out: u64) -> i32
+    /// `DrawLine`: two points packed into 8 bytes each, brush, width, style.
+    @indirect fn call_line(fp: u64, this: u64, a: u64, b: u64, brush: u64, width: f32, style: u64) -> i32
+    /// `DrawBitmap`: bitmap, destination, opacity, filter, source.
+    @indirect fn call_bitmap(fp: u64, this: u64, bitmap: u64, to: u64, opacity: f32, filter: u64, from: u64) -> i32
+    @indirect fn call_f1(fp: u64, this: u64, a: f32, b: u64) -> i32
+}
+
+pub shareable extern service Ole {
+    fn co_init(reserved: u64, flags: u32) -> i32 = "CoInitializeEx"
+    fn co_create(clsid: u64, outer: u64, ctx: u32, iid: u64, out: u64) -> i32 = "CoCreateInstance"
+    fn co_free(p: u64) = "CoTaskMemFree"
+    fn prop_clear(p: u64) -> i32 = "PropVariantClear"
+}
+
+/// The address of method `slot` of a COM object.
+pub fn slot(obj: u64, n: u64) -> u64 needs { std.Unsafe } { r64(r64(obj) + n * 8) }
+
+pub fn release(obj: u64) needs { std.Unsafe, Com } {
+    if obj != 0 { let _ = Com.call0(slot(obj, 2), obj) }
+}
+
+/// Writes a GUID from its usual text form, `XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX`, and returns `p`.
+pub fn guid(p: u64, text: str) -> u64 needs { std.Unsafe } {
+    let bytes: Vec<u8> = []
+    let high: Option<u8> = .None
+    for i in 0..text.len() {
+        let c = text.byte(i)
+        if c == '-' { continue }
+        let v = hex(c)
+        match high {
+            .None => { high = .Some(v) }
+            .Some(h) => {
+                bytes.push(h * 16 + v)
+                high = .None
+            }
+        }
+    }
+    assert bytes.len() == 16
+    // The first three groups are stored little-endian, the rest as written.
+    let order: [u64; 16] = [3, 2, 1, 0, 5, 4, 7, 6, 8, 9, 10, 11, 12, 13, 14, 15]
+    for i in 0..16u64 { w8(p + i, bytes[order[i]]) }
+    p
+}
+
+priv fn hex(c: u8) -> u8 {
+    if c >= '0' && c <= '9' { c - '0' } else { (c | 32) - 'a' + 10 }
+}
