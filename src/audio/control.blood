@@ -9,7 +9,7 @@ pub shareable extern service Entry {
 /// Thread entry. `window` is where answers go.
 @c_fn("splitcast_control")
 pub fn splitcast_control(window: u64) -> u32 {
-    provide { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.Ole, splitcast.sys.Kernel, splitcast.sys.User, splitcast.sys.Threads, splitcast.engine.Entry } {
+    provide { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.Ole, splitcast.sys.Kernel, splitcast.sys.User, splitcast.sys.Threads, splitcast.engine.Entry, splitcast.listen.Entry } {
         run(window)
     }
     0
@@ -22,7 +22,7 @@ pub fn start(window: u64) -> (u64, u32) needs { splitcast.sys.Threads, Entry } {
     (h, id)
 }
 
-priv fn run(window: u64) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.Ole, splitcast.sys.Kernel, splitcast.sys.User, splitcast.sys.Threads, splitcast.engine.Entry } {
+priv fn run(window: u64) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.Ole, splitcast.sys.Kernel, splitcast.sys.User, splitcast.sys.Threads, splitcast.engine.Entry, splitcast.listen.Entry } {
     let _ = splitcast.sys.Ole.co_init(0, 0)
     let f = splitcast.devices.Finder.new() catch { NotFound {} => { return } }
     let event = splitcast.sys.Kernel.create_event(0, 0, 0, 0)
@@ -36,6 +36,10 @@ priv fn run(window: u64) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.C
 
     let m = splitcast.sys.alloc(48)
     let seen = ""
+    // Volume changes of the Windows output arrive through this, not by asking.
+    let listener = splitcast.listen.object(window)
+    let heard = ""
+    let hearing: u64 = 0
     // The device we last muted, so it is never left silent if Windows moves to another.
     let hushed = ""
     let list: Vec<splitcast.devices.Device> = []
@@ -47,6 +51,11 @@ priv fn run(window: u64) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.C
         match id {
             splitcast.sys.C_SCAN | splitcast.sys.C_PEEK => {
                 let host = f.default_id()
+                if host != heard {
+                    splitcast.devices.unhear(hearing, listener)
+                    hearing = f.hear(host, listener)
+                    heard = host.clone()
+                }
                 let (level, muted) = f.volume(host)
                 let head = "$host\t${std.f32.round(level * 100.0).to_u64()}\t$muted"
                 if id == splitcast.sys.C_SCAN {
@@ -108,6 +117,7 @@ priv fn run(window: u64) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.C
             _ => { let _ = splitcast.sys.Threads.tell(audio, id, w, l) }
         }
     }
+    splitcast.devices.unhear(hearing, listener)
     let _ = splitcast.sys.Threads.tell(audio, splitcast.sys.A_QUIT, 0, 0)
     let _ = splitcast.sys.Kernel.wait(thread, 3_000)
     while splitcast.sys.Threads.peek(m, 0, splitcast.sys.C_DONE, splitcast.sys.C_DONE, 1) != 0 { close(splitcast.sys.r64(m + 24)) }

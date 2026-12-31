@@ -43,6 +43,8 @@ pub const W_LOST: u32 = 0x8013
 pub const W_LEVEL: u32 = 0x8014
 pub const W_LAG: u32 = 0x8015
 pub const W_FAULTS: u32 = 0x8016
+/// Windows' volume changed: (percent, muted).
+pub const W_VOLUME: u32 = 0x8017
 
 /// A block's size in bytes. An open stream: client, service, the silent client that keeps a source
 /// awake, its service, its buffer length, then the starting volume and delay.

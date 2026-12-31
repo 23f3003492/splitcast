@@ -212,7 +212,7 @@ pub fn draw(a: splitcast.model.App, mut s: Screen, p: splitcast.paint.Painter, t
             y = this_pc(a, mut s, p, t, y) + 8.0
         }
     }
-    if a.ready { y = add(a, mut s, p, t, y) + 8.0 }
+    if a.ready { y = add(mut s, p, t, y) + 8.0 }
     s.content = y + s.scroll - LIST
     p.unfade()
     share(a, mut s, p, t)
@@ -403,24 +403,16 @@ priv fn this_pc(a: splitcast.model.App, mut s: Screen, p: splitcast.paint.Painte
     y + h
 }
 
-/// The way to add someone: one row, or the steps when there is nobody yet.
-priv fn add(a: splitcast.model.App, mut s: Screen, p: splitcast.paint.Painter, t: splitcast.paint.Theme, y: f32) -> f32 needs { std.Unsafe, splitcast.sys.Com } {
-    let alone = !a.has_headphones()
-    let h: f32 = if alone { 160.0 } else { 56.0 }
+/// The way to add someone: one row that opens Bluetooth settings.
+priv fn add(mut s: Screen, p: splitcast.paint.Painter, t: splitcast.paint.Theme, y: f32) -> f32 needs { std.Unsafe, splitcast.sys.Com } {
     let over = s.hover == .Add
-    p.glass(EDGE, y, WIDE, h, 20.0, t, if over { 1.0 } else { 0.4 })
-    s.areas.push(Area { spot: .Add, x: EDGE, y, w: WIDE, h })
-    if alone {
-        for (n, line) in [(0.0f32, "Wired or USB: just plug them in."), (1.0, "Bluetooth: pair them in Windows settings."), (2.0, "They show up here by themselves.")] {
-            p.text(line, .Body, .Left, EDGE + 24.0, y + 16.0 + n * 24.0, WIDE - 48.0, 24.0, t.text)
-        }
-        p.fill(EDGE + 16.0, y + 104.0, WIDE - 32.0, 40.0, 12.0, t.text, if over { 0.2 } else { 0.12 })
-        p.text("Open Bluetooth settings", .Action, .Center, EDGE + 16.0, y + 104.0, WIDE - 32.0, 40.0, t.text)
-    } else {
-        p.text("\u{E710}", .Icon, .Center, EDGE + 16.0, y, 40.0, h, if over { t.text } else { t.muted })
-        p.text("Add another device", .Body, .Left, INSET, y, 240.0, h, if over { t.text } else { t.muted })
-    }
-    y + h
+    p.glass(EDGE, y, WIDE, 72.0, 20.0, t, if over { 1.0 } else { 0.4 })
+    s.areas.push(Area { spot: .Add, x: EDGE, y, w: WIDE, h: 72.0 })
+    p.fill(EDGE + 16.0, y + 16.0, 40.0, 40.0, 20.0, t.text, if over { 0.16 } else { 0.08 })
+    p.text("\u{E710}", .Icon, .Center, EDGE + 16.0, y + 16.0, 40.0, 40.0, t.text)
+    p.text("Add headphones", .Action, .Left, INSET, y + 12.0, 272.0, 24.0, t.text)
+    p.text("Plug in, or tap to pair Bluetooth", .Body, .Left, INSET, y + 36.0, 272.0, 24.0, t.muted)
+    y + 72.0
 }
 
 /// The one action, saying exactly what it will do. Solid when it starts something, glass when it
@@ -443,7 +435,7 @@ priv fn share(a: splitcast.model.App, mut s: Screen, p: splitcast.paint.Painter,
     }
 }
 
-pub const VERSION: str = "0.4.1"
+pub const VERSION: str = "0.4.2"
 
 /// Everything someone can change, in plain words and three groups.
 priv fn settings(a: splitcast.model.App, mut s: Screen, p: splitcast.paint.Painter, t: splitcast.paint.Theme) needs { std.Unsafe, splitcast.sys.Com } {

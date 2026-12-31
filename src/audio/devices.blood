@@ -260,6 +260,19 @@ priv fn endpoint_volume(f: Finder, id: str) -> u64 needs { std.Unsafe, splitcast
     if hr < 0 { 0 } else { splitcast.sys.r64(f.m + 176) }
 }
 
+/// Has `listener` told about every volume change of a device. Returns what to pass to `unhear`.
+pub fn Finder.hear(f: Finder, id: str, listener: u64) -> u64 needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com } {
+    let v = endpoint_volume(f, id)
+    if v != 0 { let _ = splitcast.sys.Com.call1(splitcast.sys.slot(v, 3), v, listener) }
+    v
+}
+
+pub fn unhear(v: u64, listener: u64) needs { std.Unsafe, splitcast.sys.Com } {
+    if v == 0 { return }
+    let _ = splitcast.sys.Com.call1(splitcast.sys.slot(v, 4), v, listener)
+    splitcast.sys.release(v)
+}
+
 /// The Windows volume (0 to 1) and mute of a device.
 pub fn Finder.volume(f: Finder, id: str) -> (f32, bool) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com } {
     let v = endpoint_volume(f, id)

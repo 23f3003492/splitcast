@@ -1,0 +1,45 @@
+/// Hears about volume changes the moment they happen. Windows calls a COM object back, so this
+/// file is one: a block of memory whose first word points at a table of functions.
+namespace splitcast.listen
+
+pub shareable extern service Entry {
+    @c_symbol("splitcast_vol_query")
+    fn query() -> std.ffi.CFn<fn(u64, u64, u64) -> i32>
+    @c_symbol("splitcast_vol_ref")
+    fn count() -> std.ffi.CFn<fn(u64) -> u32>
+    @c_symbol("splitcast_vol_notify")
+    fn notify() -> std.ffi.CFn<fn(u64, u64) -> i32>
+}
+
+/// `QueryInterface`: Windows only asks for the interface we were registered as.
+@c_fn("splitcast_vol_query")
+pub fn splitcast_vol_query(this: u64, _iid: u64, out: u64) -> i32 {
+    provide { std.Unsafe } { splitcast.sys.w64(out, this) }
+    0
+}
+
+/// `AddRef` and `Release`: the object lives as long as the app, so nothing is counted.
+@c_fn("splitcast_vol_ref")
+pub fn splitcast_vol_ref(_this: u64) -> u32 { 1 }
+
+/// `OnNotify`: passes the new volume and mute straight to the window.
+@c_fn("splitcast_vol_notify")
+pub fn splitcast_vol_notify(this: u64, data: u64) -> i32 {
+    provide { std.Unsafe, splitcast.sys.User } {
+        let percent = std.f32.round(splitcast.sys.rf(data + 20) * 100.0).to_u64()
+        let _ = splitcast.sys.User.post(splitcast.sys.r64(this + 8), splitcast.sys.W_VOLUME, percent, splitcast.sys.r32(data + 16).to_u64())
+    }
+    0
+}
+
+/// The callback object, reporting to `window`. Its table follows it in the same block.
+pub fn object(window: u64) -> u64 needs { std.Unsafe, splitcast.sys.Heap, Entry } {
+    let p = splitcast.sys.alloc(48)
+    splitcast.sys.w64(p, p + 16)
+    splitcast.sys.w64(p + 8, window)
+    splitcast.sys.w64(p + 16, Entry.query().raw())
+    splitcast.sys.w64(p + 24, Entry.count().raw())
+    splitcast.sys.w64(p + 32, Entry.count().raw())
+    splitcast.sys.w64(p + 40, Entry.notify().raw())
+    p
+}

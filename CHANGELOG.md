@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.2
+
+- The volume in Splitcast now moves with your volume keys as you press them.
+- Adding headphones is one simple row instead of a list of steps.
+
 ## 0.4.1
 
 - The app icon is stored in the standard Windows format, so browsers and other apps can show it.

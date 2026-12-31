@@ -191,6 +191,15 @@ priv fn handle(mut win: Win) -> bool needs { std.Unsafe, splitcast.sys.Heap, spl
                 if !win.app.sharing { toggle_sharing(mut win) }
             }
         }
+        splitcast.sys.W_VOLUME => {
+            // A slider in the hand is the one making these changes.
+            if win.screen.held != .HostVolume && (wp != win.app.host_level || (lp != 0) != win.app.host_muted) {
+                win.app.host_level = wp
+                win.app.host_muted = lp != 0
+                redraw(win)
+                pace(mut win)
+            }
+        }
         splitcast.sys.W_SOURCE => {
             win.app.flowing = wp != 0 && win.app.sharing
             news(mut win)

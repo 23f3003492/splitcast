@@ -47,8 +47,8 @@ Splitcast plays to both. Or all eight.
 3. Press **Share**.
 
 > [!TIP]
-> Windows may say it doesn't recognise the app, because it isn't code-signed yet. Choose **More info**, then
-> **Run anyway**.
+> Windows may say it doesn't recognise the app. It shows this for any new program without a paid certificate; it
+> doesn't mean something was found. Choose **More info**, then **Run anyway**.
 
 <details>
 <summary>Want it in your Start menu?</summary><br>
