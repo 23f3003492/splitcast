@@ -1,0 +1,16 @@
+namespace splitcast.devices
+
+test "every kind of device survives the trip between threads" {
+    for kind in [Kind.Bluetooth, .BluetoothSpeaker, .Headphones, .UsbHeadphones, .Usb, .Hdmi, .Speakers, .Virtual, .Other] {
+        for call_only in [false, true] {
+            let d = Device { id: "{0.0.0}.{ab}", name: "Zoë's बड्स 🎧", detail: "Realtek(R) Audio", kind, call_only }
+            assert Device.parse(std.text.trim_end(d.line())) == .Some(d)
+        }
+    }
+}
+
+test "a line that is not a device is ignored" {
+    assert Device.parse("") == .None
+    assert Device.parse("just a name") == .None
+    assert Device.parse("id\tname\tdetail\tb") == .None
+}
