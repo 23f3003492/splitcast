@@ -1,1 +1,5 @@
 blank_issues_enabled: true
+contact_links:
+  - name: Troubleshooting guide
+    url: https://github.com/23f3003492/splitcast/blob/main/docs/troubleshooting.md
+    about: Echo, static, missing headphones and late sound are often a quick fix.
