@@ -1,9 +1,9 @@
 <p align="center">
-  <a href="https://github.com/23f3003492/splitcast/releases/latest"><img src="docs/cover-studio.webp" alt="Splitcast. Share the sound. Not the earbud. Under 300 KB."></a>
+  <a href="https://github.com/23f3003492/splitcast/releases/latest"><img src="docs/cover-266kb.webp" alt="Splitcast. Share the sound. Not the earbud. Only 266 KB."></a>
 </p>
 
 <p align="center">
-  <b>Play your PC's sound on up to eight headphones at once, with an app smaller than most photos.</b>
+  <b>Play your PC's sound on up to eight headphones at once, with an app smaller than your selfie.</b>
 </p>
 
 <p align="center">
