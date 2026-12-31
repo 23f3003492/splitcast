@@ -11,4 +11,4 @@ The first release.
 - Listeners who drop out rejoin when Windows reconnects them.
 - Runs from the tray, remembers each device, and follows the Windows light or dark theme.
 - Lets headphones rest when nothing is playing.
-- One 211 KB file.
+- One 213 KB file.

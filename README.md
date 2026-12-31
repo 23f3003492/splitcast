@@ -5,7 +5,7 @@
 # Splitcast
 
 **The headphone splitter for Bluetooth.**<br>
-One Windows PC, up to eight headphones and speakers, all in time. In 211 KB.
+One Windows PC, up to eight headphones and speakers, all in time. In 213 KB.
 
 [Download](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe) · [How it compares](#how-it-compares) · [How it works](#how-it-works) · [Changelog](CHANGELOG.md)
 
@@ -51,7 +51,7 @@ or right-click it to stop or quit.
 
 | | **Splitcast** | Windows 11 Shared Audio | WaveSync 1.1.1 | Voicemeeter |
 |---|---|---|---|---|
-| Download | **111 KB** | Built in | 51 MB | 44 MB |
+| Download | **115 KB** | Built in | 51 MB | 44 MB |
 | Works with ordinary Bluetooth headphones | **Yes** | No, needs [LE Audio][le] in the PC and both headsets | Yes | Yes |
 | Devices at once | **8** | [2][le] | Not stated | [3 hardware outputs][banana] in Banana |
 | Corrects for clock drift | **Yes** | Not stated | Not in its source | Not checked |
