@@ -28,6 +28,7 @@ o a los ocho.
 - ⏱️ **Todos a la vez.** Nadie oye el chiste antes de tiempo.
 - 🌙 **Habitación en silencio.** Silencia el PC y los demás siguen escuchando.
 - 🔒 **Privado.** Gratis, sin cuenta y sin conexión.
+- ⌨️ **Para todos.** Se maneja con el teclado y habla con los lectores de pantalla.
 
 ## Empieza en tres pasos
 
