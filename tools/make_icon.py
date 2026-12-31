@@ -2,7 +2,7 @@
 
 Needs Pillow, and only to change the icon.
 """
-import io, pathlib, struct
+import pathlib, struct, zlib
 from PIL import Image, ImageDraw
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / "assets"
@@ -22,13 +22,29 @@ def draw(size):
     for p, q in ((a, b), (b, up), (b, down)): d.line((p, q), fill=LINE, width=w)
     for x, y in (a, b): d.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill=LINE)
     for x, y in (up, down): d.ellipse((x - r, y - r, x + r, y + r), fill=DOT)
-    return im.resize((size, size), Image.LANCZOS)
+    # Plain averaging leaves no stray shades around the edges, so the largest size packs far smaller.
+    return im.resize((size, size), Image.BOX if size == 256 else Image.LANCZOS)
+
+def png(im):
+    """The smallest of every plain way to pack a PNG, which beats Pillow's one guess."""
+    n, raw = im.width, im.tobytes()
+    rows = [raw[y * n * 4:(y + 1) * n * 4] for y in range(n)]
+    none = b"".join(b"\0" + r for r in rows)
+    up = b"".join(b"\2" + bytes((a - b) & 255 for a, b in zip(r, rows[y - 1] if y else bytes(n * 4))) for y, r in enumerate(rows))
+    left = b"".join(b"\1" + bytes((a - b) & 255 for a, b in zip(r, bytes(4) + r)) for r in rows)
+    packed = []
+    for data in (none, up, left):
+        for strategy in range(5):
+            for memory in (8, 9):
+                z = zlib.compressobj(9, zlib.DEFLATED, 15, memory, strategy); packed.append(z.compress(data) + z.flush())
+    part = lambda kind, body: struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+    return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", n, n, 8, 6, 0, 0, 0)) + part(b"IDAT", min(packed, key=len)) + part(b"IEND", b"")
 
 def image(im):
     """The standard forms every Windows program can read: plain 32-bit bitmaps, and PNG for the largest."""
     n = im.width
     if n == 256:
-        b = io.BytesIO(); im.save(b, "PNG", optimize=True); return b.getvalue()
+        return png(im)
     rows = [im.crop((0, y, n, y + 1)).tobytes("raw", "BGRA") for y in reversed(range(n))]
     mask = b"".join(sum((im.getpixel((x, y))[3] < 128) << (n - 1 - x) for x in range(n)).to_bytes((n + 7) // 8, "big").ljust((n + 31) // 32 * 4, b"\0") if n % 8 == 0
                     else bytes((n + 31) // 32 * 4) for y in reversed(range(n)))
