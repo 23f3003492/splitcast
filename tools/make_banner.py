@@ -36,10 +36,10 @@ def banner(dark, light):
     d = ImageDraw.Draw(b)
     mark = Image.open(ROOT / "assets/splitcast.png").resize((104, 104), Image.LANCZOS); b.paste(mark, (120, 150), mark)
     d.text((248, 202), "Splitcast", font=font(64, 600), fill=(245, 247, 250), anchor="lm")
-    d.text((116, 330), "Share the", font=font(104, 700), fill=(245, 247, 250))
-    d.text((116, 444), "sound.", font=font(104, 700), fill=(245, 247, 250))
-    d.text((116, 574), "Not the", font=font(104, 700), fill=(92, 230, 194))
-    d.text((116, 688), "earbud.", font=font(104, 700), fill=(92, 230, 194))
+    d.text((116, 318), "Under", font=font(104, 700), fill=(245, 247, 250))
+    d.text((110, 420), "300 KB.", font=font(196, 700), fill=(92, 230, 194))
+    d.text((120, 684), "Share the sound. Not the earbud.", font=font(46, 600), fill=(245, 247, 250))
+    d.text((120, 760), "One PC, up to eight headphones. Nothing to install.", font=font(32, 400), fill=(170, 180, 194))
     b.save(ROOT / "docs/banner.png", optimize=True)
 
 def demo(folder):

@@ -1,13 +1,13 @@
 <p align="center">
-  <a href="https://github.com/23f3003492/splitcast/releases/latest"><img src="docs/banner.png" alt="Splitcast. Share the sound. Not the earbud."></a>
+  <a href="https://github.com/23f3003492/splitcast/releases/latest"><img src="docs/banner.png" alt="Splitcast. Under 300 KB. Share the sound. Not the earbud."></a>
 </p>
 
 <p align="center">
-  <b>One PC. Everyone on their own headphones. All hearing the same thing.</b>
+  <b>Play your PC's sound on up to eight headphones at once, with an app smaller than most photos.</b>
 </p>
 
 <p align="center">
-  <a href="https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe"><img src="https://img.shields.io/badge/Download_for_Windows-free-5ce6c2?style=for-the-badge&labelColor=12161e" alt="Download for Windows, free"></a>
+  <a href="https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe"><img src="https://img.shields.io/badge/Download_for_Windows-266_KB-5ce6c2?style=for-the-badge&labelColor=12161e" alt="Download for Windows, 266 KB"></a>
 </p>
 
 <p align="center">
@@ -17,6 +17,15 @@
 </p>
 
 <br>
+
+## 266 KB. That's all of it.
+
+<img src="docs/size.svg" width="640" alt="Download size: Splitcast 266 KB, Voicemeeter 44 MB, WaveSync 51 MB">
+
+One file. No installer, no driver, no restart, no account, and nothing else to download. When it's idle it uses no
+processor time. Every update is checked automatically and **can't be released if it grows past 275 KB**.
+
+<sub>Published download sizes, checked 1 January 2027.</sub>
 
 <img src="docs/demo.webp" align="right" width="300" alt="Pressing Share: sound flows from the PC and splits to two listeners">
 
@@ -36,7 +45,7 @@ Splitcast plays to both. Or all eight.
 
 👀 &nbsp;**See who's listening.** Everyone hearing it lights up.
 
-🪶 &nbsp;**Tiny.** About 265 KB. Free, no account, works offline.
+🔒 &nbsp;**Private.** Free, no account, works offline.
 
 <br clear="right">
 
@@ -136,9 +145,9 @@ Still stuck? [Report a problem](https://github.com/23f3003492/splitcast/issues/n
 | Devices at once | **8** | [2][le] | Not stated | [3 in Banana][banana] |
 | Keeps devices in time | ✅ | Not stated | ❌ | Not checked |
 | Ready without a restart | ✅ | ✅ | ✅ | ❌ [needs one][manual] |
-| Download | **144 KB** | Built in | 51 MB | 44 MB |
+| Download | **266 KB** | Built in | 51 MB | 44 MB |
 
-<sub>Download sizes published on 31 December 2026. Something out of date? Please open an issue.</sub>
+<sub>Something out of date? Please open an issue.</sub>
 
 [le]: https://www.techrepublic.com/article/news-windows-11-two-bluetooth-headphones/
 [banana]: https://www.vb-audio.com/Voicemeeter/banana.htm
