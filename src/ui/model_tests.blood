@@ -176,3 +176,32 @@ test "a ninth device waits for a place and gets it when someone leaves" {
     assert a.settle().len() == 1
     assert a.rows[9].link == .Opening && a.rows[9].slot > 0
 }
+
+test "someone who reconnects gets their own volume and sync back" {
+    let a = party()
+    a.rows[1].volume = 35
+    a.rows[1].delay = 180
+    a.sharing = true
+    let _ = a.settle()
+    a.opened(a.rows[1].token, true)
+    a.lost(a.rows[1].token)
+    a.found([dev("laptop", .Speakers), dev("buds", .Bluetooth), dev("cans", .Bluetooth)], "laptop", 50, false)
+    let asks = a.settle()
+    assert asks.len() == 1
+    match asks[0] {
+        .Open { id, volume, delay, .. } => { assert id == "buds" && volume == 35 && delay == 180 }
+        .Close { .. } => { assert false }
+    }
+}
+
+test "one person dropping out leaves everyone else alone" {
+    let a = party()
+    a.sharing = true
+    let _ = a.settle()
+    a.opened(a.rows[1].token, true)
+    a.opened(a.rows[2].token, true)
+    let (slot, token) = (a.rows[2].slot, a.rows[2].token)
+    a.lost(a.rows[1].token)
+    assert a.settle().len() == 0
+    assert a.rows[2].link == .Live && a.rows[2].slot == slot && a.rows[2].token == token
+}
