@@ -1,0 +1,14 @@
+name: Translation
+description: Fix a translation, or offer a new language
+labels: [translation]
+body:
+  - type: input
+    attributes:
+      label: Which language?
+      placeholder: Hindi
+    validations: { required: true }
+  - type: textarea
+    attributes:
+      label: What should change?
+      description: Paste the current line and your better one. For a new language, tell us if you can translate the README.
+    validations: { required: true }
