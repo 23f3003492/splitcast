@@ -2,7 +2,7 @@
   <a href="https://github.com/23f3003492/splitcast/releases/latest"><img src="cover-266kb.webp" alt="Splitcast. Share the sound. Not the earbud. सिर्फ़ 266 KB."></a>
 </p>
 
-<p align="center"><a href="../README.md">English</a> · <b>हिन्दी</b> · <a href="README.es.md">Español</a> · <a href="README.zh-CN.md">简体中文</a></p>
+<p align="center"><a href="../README.md">English</a> · <a href="README.es.md">Español</a> · <b>हिन्दी</b> · <a href="README.zh-CN.md">简体中文</a></p>
 
 <p align="center">
   <b>अपने PC की आवाज़ एक साथ आठ हेडफ़ोन तक पर सुनें। ऐप आपकी सेल्फ़ी से भी छोटा है।</b>

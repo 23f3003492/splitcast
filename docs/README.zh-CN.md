@@ -2,7 +2,7 @@
   <a href="https://github.com/23f3003492/splitcast/releases/latest"><img src="cover-266kb.webp" alt="Splitcast. Share the sound. Not the earbud. 仅 266 KB."></a>
 </p>
 
-<p align="center"><a href="../README.md">English</a> · <a href="README.hi.md">हिन्दी</a> · <a href="README.es.md">Español</a> · <b>简体中文</b></p>
+<p align="center"><a href="../README.md">English</a> · <a href="README.es.md">Español</a> · <a href="README.hi.md">हिन्दी</a> · <b>简体中文</b></p>
 
 <p align="center">
   <b>让电脑的声音同时在最多八副耳机上播放，而应用比你的自拍照还小。</b>
