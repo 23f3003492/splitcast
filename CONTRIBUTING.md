@@ -2,6 +2,15 @@
 
 Bug reports are most useful with the make and model of each headphone, since Bluetooth devices differ.
 
+## Good places to start
+
+No code needed:
+
+- [Tell us how your headphones or speakers work](https://github.com/23f3003492/splitcast/issues/new?template=device.yml).
+  Wired, USB, HDMI and Windows 10 reports help most, because we have tested the fewest of those.
+- [Improve a translation](https://github.com/23f3003492/splitcast/issues/new?template=translation.yml), or copy
+  `docs/README.es.md` to start a new language.
+
 ## Build
 
 You need [Blood](https://github.com/anomalyco/blood) **0.0.28** exactly (it is pre-alpha and changes
