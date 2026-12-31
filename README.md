@@ -135,7 +135,7 @@ Check that Windows says they are connected, not just paired. If your phone is us
 No. It never goes online, and holds about a second of sound in memory while it works. It saves only your settings.
 </details>
 
-Still stuck? [Report a problem](https://github.com/23f3003492/splitcast/issues/new/choose).
+Still stuck? See the [full troubleshooting guide](docs/troubleshooting.md), or [report a problem](https://github.com/23f3003492/splitcast/issues/new/choose).
 
 ## Why not just use…
 
