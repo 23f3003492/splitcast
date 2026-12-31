@@ -23,6 +23,8 @@ pub shareable extern service Factories {
     pub rim: f32
     pub track: f32
     pub live: u32
+    /// For the rare thing someone needs to know.
+    pub warn: u32
     pub on_live: u32
     pub button: u32
     pub on_button: u32
@@ -38,13 +40,13 @@ pub fn Theme.pick(dark: bool) -> Theme {
     if dark {
         Theme {
             back: 0x0A0C11, cover: 0.72, text: 0xF5F7FA, muted: 0xA3ACBA, sheen: 0xFFFFFF, glass: 0.06, rim: 0.20, track: 0.16
-            live: 0x5CE6C2, on_live: 0x04231B, button: 0xF5F7FA, on_button: 0x0A0C11
+            live: 0x5CE6C2, warn: 0xFFC46B, on_live: 0x04231B, button: 0xF5F7FA, on_button: 0x0A0C11
             cool: 0x3A6BFF, warm: 0x16C8A8, dim: 0.20, lit: 0.40, dark
         }
     } else {
         Theme {
             back: 0xEEF1F6, cover: 0.82, text: 0x10141B, muted: 0x545E6E, sheen: 0xFFFFFF, glass: 0.62, rim: 0.95, track: 0.14
-            live: 0x00806A, on_live: 0xFFFFFF, button: 0x10141B, on_button: 0xFFFFFF
+            live: 0x00806A, warn: 0x8F5200, on_live: 0xFFFFFF, button: 0x10141B, on_button: 0xFFFFFF
             cool: 0x5B8CFF, warm: 0x2AD4B4, dim: 0.22, lit: 0.50, dark
         }
     }

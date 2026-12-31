@@ -124,9 +124,12 @@ priv fn describe(f: Finder, dev: u64) -> Device needs { std.Unsafe, splitcast.sy
 }
 
 /// Every device that can play right now.
-pub fn Finder.list(f: Finder) -> Vec<Device> needs { std.Unsafe, splitcast.sys.Com, splitcast.sys.Ole } {
+pub fn Finder.list(f: Finder) -> Vec<Device> needs { std.Unsafe, splitcast.sys.Com, splitcast.sys.Ole } { f.every(0) }
+
+/// Every connected output (`flow` 0) or microphone (1).
+priv fn Finder.every(f: Finder, flow: u64) -> Vec<Device> needs { std.Unsafe, splitcast.sys.Com, splitcast.sys.Ole } {
     let found: Vec<Device> = []
-    if splitcast.sys.Com.call3(splitcast.sys.slot(f.en, 3), f.en, 0, 1, f.m + 64) < 0 { return found }
+    if splitcast.sys.Com.call3(splitcast.sys.slot(f.en, 3), f.en, flow, 1, f.m + 64) < 0 { return found }
     let col = splitcast.sys.r64(f.m + 64)
     let _ = splitcast.sys.Com.call1(splitcast.sys.slot(col, 3), col, f.m + 72)
     for i in 0..splitcast.sys.r32(f.m + 72).to_u64() {
@@ -171,6 +174,15 @@ priv fn Finder.players(f: Finder, id: str) -> Vec<u32> needs { std.Unsafe, split
     splitcast.sys.release(sessions)
     found
 }
+
+/// The Bluetooth headset whose microphone some program is using, or "". Bluetooth drops the whole
+/// headset to phone-call quality while that lasts.
+pub fn Finder.on_call(f: Finder, mics: Vec<Device>) -> str needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.Threads } {
+    for d in mics { if d.kind == .Bluetooth && f.players(d.id).len() > 0 { return d.name.clone() } }
+    ""
+}
+
+pub fn Finder.mics(f: Finder) -> Vec<Device> needs { std.Unsafe, splitcast.sys.Com, splitcast.sys.Ole } { f.every(1) }
 
 /// The devices that already get this PC's sound another way. An audio enhancer is the Windows
 /// output but replays into real headphones; sharing to those as well would double the sound.

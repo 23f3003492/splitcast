@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0
+
+- **See who is listening.** Everyone hearing the sound right now gets a glowing card, moving bars and
+  "Listening now". Everyone else says so too.
+- **Clearer choosing.** Before you share, tick who to include. Once sound is playing, the ticks become live
+  switches.
+- **Settings.** Pick a light or dark theme, open at sign-in, share as soon as it opens, keep playing when you
+  close the window, and choose what happens with new headphones.
+- **Microphone warning.** Tells you when an app is using your Bluetooth headset's microphone, which drops it to
+  phone-call quality.
+
 ## 0.2.1
 
 - **Fixed noisy, doubled sound with audio enhancers.** If an app such as FxSound already plays into your

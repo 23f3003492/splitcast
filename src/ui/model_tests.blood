@@ -144,3 +144,13 @@ test "headphones an enhancer already plays to are never fed twice" {
     a.feeds([])
     assert a.settle().len() == 1 && a.rows[1].link == .Opening
 }
+
+test "choices made in settings are kept and respected" {
+    let a = App.new()
+    a.prefs = Prefs { theme: 2, stay: true, include: false }
+    let b = App.new()
+    b.load(a.save())
+    assert b.prefs == a.prefs
+    b.found([dev("laptop", .Speakers), dev("buds", .Bluetooth)], "laptop", 50, false)
+    assert b.picked() == 0
+}

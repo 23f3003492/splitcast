@@ -47,6 +47,9 @@ pub shareable extern service User {
     fn window_rect(h: u64, @ptr mut r: [i32]) -> i32 = "GetWindowRect"
     fn extend(h: u64, margins: u64) -> i32 = "DwmExtendFrameIntoClientArea"
     fn dwm_set(h: u64, attr: u32, value: u64, size: u32) -> i32 = "DwmSetWindowAttribute"
+    fn reg_set(key: u64, sub: u64, name: u64, kind: u32, data: u64, size: u32) -> i32 = "RegSetKeyValueW"
+    fn reg_drop(key: u64, sub: u64, name: u64) -> i32 = "RegDeleteKeyValueW"
+    fn module_path(module: u64, buf: u64, n: u32) -> u32 = "GetModuleFileNameW"
     fn reg_get(key: u64, sub: u64, name: u64, flags: u32, kind: u64, data: u64, size: u64) -> i32 = "RegGetValueW"
 }
 
@@ -101,7 +104,7 @@ pub fn splitcast_window(h: u64, m: u32, w: u64, l: u64) -> u64 {
                 let dpi = User.dpi(h).to_i32()
                 let x = (low(l) - r[0]) * 96 / dpi
                 let y = (low(l >> 16) - r[1]) * 96 / dpi
-                if y < 48 && x < 344 { 2 } else { 1 }
+                if y < 48 && x < 296 { 2 } else { 1 }
             }
             0x0219 => { let _ = User.post(h, MSG_DEVICES, 0, 0); 1 }
             0x001A => { let _ = User.post(h, MSG_THEME, 0, 0); 0 }
@@ -130,6 +133,35 @@ pub fn registry_number(sub: str, name: str, fallback: u32) -> u32 needs { std.Un
     free(b)
     free(v)
     r
+}
+
+priv const RUN: str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+
+/// Whether Windows opens Splitcast at sign-in.
+pub fn starts_with_windows() -> bool needs { std.Unsafe, Heap, User } {
+    let a = wstr(RUN)
+    let b = wstr("Splitcast")
+    let ok = User.reg_get(0xFFFF_FFFF_8000_0001, a, b, 2, 0, 0, 0) == 0
+    free(a)
+    free(b)
+    ok
+}
+
+/// Turns opening at sign-in on or off. It opens in the tray, out of the way.
+pub fn start_with_windows(on: bool) needs { std.Unsafe, Heap, User } {
+    let a = wstr(RUN)
+    let b = wstr("Splitcast")
+    if on {
+        let path = alloc(2_048)
+        let _ = User.module_path(0, path, 1_000)
+        let line = "\"${read_wstr(path)}\" --tray"
+        let w = wstr(line)
+        let _ = User.reg_set(0xFFFF_FFFF_8000_0001, a, b, 1, w, ((std.utf16.utf8_to_utf16(line).len() + 1) * 2).to_u32())
+        free(w)
+        free(path)
+    } else { let _ = User.reg_drop(0xFFFF_FFFF_8000_0001, a, b) }
+    free(a)
+    free(b)
 }
 
 /// Opens a page of Windows Settings, such as `ms-settings:bluetooth`.

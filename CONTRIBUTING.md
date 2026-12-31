@@ -32,4 +32,4 @@ often), LLVM/Clang 16 or later, and Visual Studio Build Tools with the C++ workl
 
 ## Release
 
-Update `version` in `package.blood`, add a section to `CHANGELOG.md`, then push a tag such as `v0.1.0`.
+Update `version` in `package.blood` and `VERSION` in `src/ui/view.blood`, add a section to `CHANGELOG.md`, then push a tag such as `v0.1.0`.

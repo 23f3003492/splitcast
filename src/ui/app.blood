@@ -17,12 +17,14 @@ priv struct Win {
     watched: bool
     told_tray: bool
     tray_reborn: u32
+    /// Sharing should begin once devices are known.
+    eager: bool
 }
 
 priv const CLASS: str = "SplitcastWindow"
 
 /// Runs until the user quits from the tray.
-pub fn run() needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.Ole, splitcast.sys.Kernel, splitcast.sys.User, splitcast.sys.Threads, splitcast.sys.Files, splitcast.sys.Callbacks, splitcast.control.Entry, splitcast.paint.Factories } {
+pub fn run(quietly: bool) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.Ole, splitcast.sys.Kernel, splitcast.sys.User, splitcast.sys.Threads, splitcast.sys.Files, splitcast.sys.Callbacks, splitcast.control.Entry, splitcast.paint.Factories } {
     let class = splitcast.sys.wstr(CLASS)
     let title = splitcast.sys.wstr("Splitcast")
     // A second launch just brings the first one forward.
@@ -65,9 +67,13 @@ pub fn run() needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcas
     let win = Win {
         h: hwnd, m, icon, control: 0, app, screen: splitcast.view.Screen.new(), painter: splitcast.paint.Painter.new()
         theme: splitcast.paint.Theme.pick(true), settings, timer: 0, watched: false, told_tray: false
-        tray_reborn: splitcast.sys.User.register_message(reborn)
+        tray_reborn: splitcast.sys.User.register_message(reborn), eager: false
     }
     win.screen.height = tall
+    win.eager = win.app.prefs.eager
+    win.screen.at_login = splitcast.sys.starts_with_windows()
+    // The app may have moved since; keep the sign-in entry pointing here.
+    if win.screen.at_login { splitcast.sys.start_with_windows(true) }
     splitcast.sys.free(reborn)
     // Let the frame cover the window, and ask for acrylic behind it (Windows 11 only).
     for i in 0..4u64 { splitcast.sys.w32(m + i * 4, 0xFFFF_FFFF) }
@@ -88,8 +94,10 @@ pub fn run() needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcas
     splitcast.sys.greet(control, splitcast.sys.C_SCAN, 0, 0)
     // Apply the frame change made by the window procedure.
     let _ = splitcast.sys.User.set_pos(hwnd, 0, 0, 0, 0, 0, 0x27)
-    let _ = splitcast.sys.User.show(hwnd, 5)
-    let _ = splitcast.sys.User.foreground(hwnd)
+    if !quietly {
+        let _ = splitcast.sys.User.show(hwnd, 5)
+        let _ = splitcast.sys.User.foreground(hwnd)
+    }
     pace(mut win)
     while splitcast.sys.User.get_message(m, 0, 0, 0) > 0 {
         if !handle(mut win) {
@@ -169,14 +177,19 @@ priv fn handle(mut win: Win) -> bool needs { std.Unsafe, splitcast.sys.Heap, spl
             win.screen.hear(loud * 0.65 + std.f32.sqrt(loud) * 0.35)
             // The line under the heading changes between silence and sound.
             if was != win.screen.quiet() { redraw(win) }
-            if seen(win) && win.painter.begin(win.h, win.theme) {
+            if !win.screen.panel && seen(win) && win.painter.begin(win.h, win.theme) {
                 splitcast.view.draw_flow(win.app, win.screen, win.painter, win.theme)
+                splitcast.view.draw_live(win.screen, win.painter, win.theme)
                 win.painter.end()
             }
         }
         splitcast.sys.W_DEVICES => {
             devices(mut win, splitcast.sys.unpack(lp))
             news(mut win)
+            if win.eager {
+                win.eager = false
+                if !win.app.sharing { toggle_sharing(mut win) }
+            }
         }
         splitcast.sys.W_SOURCE => {
             win.app.flowing = wp != 0 && win.app.sharing
@@ -262,6 +275,7 @@ priv fn paint(mut win: Win) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sy
 /// Follows the Windows light or dark setting.
 priv fn retheme(mut win: Win) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.User } {
     let light = splitcast.sys.registry_number("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "AppsUseLightTheme", 1) != 0
+    light = match win.app.prefs.theme { 1 => true, 2 => false, _ => light }
     win.theme = splitcast.paint.Theme.pick(!light)
     win.painter.reset()
     splitcast.sys.w32(win.m + 64, if light { 0 } else { 1 })
@@ -275,9 +289,9 @@ priv fn reveal(mut win: Win) needs { splitcast.sys.User, splitcast.sys.Threads }
     pace(mut win)
 }
 
-/// Closing the window always stops everything. Nothing keeps playing behind someone's back.
+/// Closing the window stops everything, unless someone chose to keep playing.
 priv fn leave(mut win: Win) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.User, splitcast.sys.Threads } {
-    quit(mut win)
+    if win.app.prefs.stay && win.app.sharing { hide(mut win) } else { quit(mut win) }
 }
 
 /// The minimise button: into the tray while people are listening, to the taskbar otherwise.
@@ -369,14 +383,15 @@ priv fn devices(mut win: Win, text: str) needs { splitcast.sys.Threads } {
     let lines = text.lines()
     if lines.len() == 0 { return }
     let head = lines[0].split("\t")
-    if head.len() < 3 { return }
+    if head.len() < 4 { return }
     let list: Vec<splitcast.devices.Device> = []
     for i in 1..lines.len() { if splitcast.devices.Device.parse(lines[i]) is .Some(d) { list.push(d.clone()) } }
     let moved = win.app.ready && head[0] != win.app.host
     // A slider in the hand outranks what Windows last said.
     let level = if win.screen.held == .HostVolume { win.app.host_level } else { std.num.parse_u64(head[1]) ?? 0 }
     win.app.found(list, head[0], level, head[2] == "true")
-    win.app.feeds(head[3..head.len()])
+    win.app.on_call = head[3].clone()
+    win.app.feeds(head[4..head.len()])
     if win.app.sharing && moved { ask(win, splitcast.sys.C_SOURCE, 0, 0) }
 }
 
@@ -421,6 +436,29 @@ priv fn press(mut win: Win, spot: splitcast.view.Spot) needs { std.Unsafe, split
             pace(mut win)
         }
         .Add => splitcast.sys.open_uri("ms-settings:bluetooth")
+        .Gear => {
+            win.screen.panel = !win.screen.panel
+            win.screen.focus = .Gear
+        }
+        .Theme(i) => {
+            win.app.prefs.theme = i
+            retheme(mut win)
+            save(win)
+        }
+        .Pref(i) => {
+            match i {
+                0 => {
+                    win.screen.at_login = !win.screen.at_login
+                    splitcast.sys.start_with_windows(win.screen.at_login)
+                }
+                1 => { win.app.prefs.eager = !win.app.prefs.eager }
+                2 => { win.app.prefs.stay = !win.app.prefs.stay }
+                3 => { win.app.prefs.include = !win.app.prefs.include }
+                _ => { win.app.prefs.mic = !win.app.prefs.mic }
+            }
+            save(win)
+        }
+        .Updates => splitcast.sys.open_uri("https://github.com/23f3003492/splitcast/releases/latest")
         .Hide => tuck(mut win)
         .Close => leave(mut win)
         _ => {}
@@ -482,7 +520,7 @@ priv fn key(mut win: Win, code: u64) needs { std.Unsafe, splitcast.sys.Heap, spl
             let f = win.screen.focus
             press(mut win, f)
         }
-        27 => tuck(mut win)
+        27 => if win.screen.panel { win.screen.panel = false } else { tuck(mut win) }
         37 | 39 => {
             win.screen.keys = true
             let f = win.screen.focus

@@ -38,7 +38,24 @@ pub struct Row {
     pub open: f32 = 0.0
 }
 
+/// What someone can choose in Settings.
+@derive(Copy, Eq) pub struct Prefs {
+    /// 0 follows Windows, 1 is light, 2 is dark.
+    pub theme: u64 = 0
+    /// Start sharing as soon as the app opens.
+    pub eager: bool = false
+    /// Closing the window while sharing keeps playing from the tray.
+    pub stay: bool = false
+    /// New headphones start included.
+    pub include: bool = true
+    /// Say when an app is using a headset's microphone.
+    pub mic: bool = true
+}
+
 pub struct App {
+    pub prefs: Prefs
+    /// The Bluetooth headset whose microphone is in use, or "".
+    pub on_call: str
     pub rows: Vec<Row>
     pub host: str
     pub host_name: str
@@ -59,6 +76,7 @@ pub struct App {
 
 pub fn App.new() -> App {
     App {
+        prefs: Prefs {}, on_call: ""
         rows: [], host: "", host_name: "", host_detail: "", host_kind: .Speakers
         host_level: 100, host_muted: false, hushed: false, host_meter: 0.0
         sharing: false, flowing: false, ready: false, uses: 0
@@ -122,7 +140,7 @@ pub fn App.found(mut a: App, list: Vec<splitcast.devices.Device>, host: str, lev
         }
         if !known {
             // Anything worn starts switched on: sharing with people is why the app is open.
-            let on = d.kind.worn()
+            let on = d.kind.worn() && a.prefs.include
             a.rows.push(Row { id: d.id.clone(), name: d.name.clone(), detail: d.detail.clone(), kind: d.kind, present: true, on, volume: 100, delay: 0 })
         }
     }
@@ -215,8 +233,12 @@ pub fn App.retry(mut a: App) {
 }
 
 /// One line per device, for the settings file.
+priv fn flag(on: bool) -> u64 { if on { 1 } else { 0 } }
+
 pub fn App.save(a: App) -> str {
     let out = "splitcast 1\n"
+    let p = a.prefs
+    for (key, v) in [("theme", p.theme), ("eager", flag(p.eager)), ("stay", flag(p.stay)), ("include", flag(p.include)), ("mic", flag(p.mic))] { out.push("set\t$key\t$v\n") }
     for r in a.rows { out.push("${r.id}\t${r.on}\t${r.volume}\t${r.delay}\t${r.name}\n") }
     out
 }
@@ -224,6 +246,17 @@ pub fn App.save(a: App) -> str {
 pub fn App.load(mut a: App, text: str) {
     for line in text.lines() {
         let f = line.split("\t")
+        if f.len() == 3 && f[0] == "set" {
+            let v = std.num.parse_u64(f[2]) ?? continue
+            match f[1] {
+                "theme" => { a.prefs.theme = std.num.min(v, 2) }
+                "eager" => { a.prefs.eager = v == 1 }
+                "stay" => { a.prefs.stay = v == 1 }
+                "include" => { a.prefs.include = v == 1 }
+                "mic" => { a.prefs.mic = v == 1 }
+                _ => {}
+            }
+        }
         if f.len() < 5 { continue }
         let volume = std.num.parse_u64(f[2]) ?? 100
         let delay = std.num.parse_u64(f[3]) ?? 0

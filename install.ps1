@@ -21,6 +21,7 @@ if (Get-Running) {
 }
 
 if ($Uninstall) {
+    Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' Splitcast -ErrorAction SilentlyContinue
     foreach ($item in $folder, (Join-Path $env:APPDATA 'Splitcast'), $shortcut) {
         if (Test-Path $item) { Remove-Item $item -Recurse -Force }
     }

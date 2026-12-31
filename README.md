@@ -39,15 +39,16 @@ volume, in time with each other.
 - **A volume for each person**, because nobody agrees on one.
 - **Stays in time** for the whole film, by correcting for each device's own clock.
 - **Mutes the PC, not the people.** Switch off *This PC* and the room goes quiet.
+- **Shows who is listening.** Everyone hearing the sound right now lights up.
 - **Looks after itself.** Devices that drop out rejoin on their own.
-- **About 220 KB.** No installer, driver, account or internet connection.
+- **About 240 KB.** No installer, driver, account or internet connection.
 
 <br clear="right">
 
 ## Get started
 
 **1.** Download [**splitcast.exe**](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe) and open it.<br>
-**2.** Switch on everyone who should listen.<br>
+**2.** Tick everyone who should listen.<br>
 **3.** Press **Share**.
 
 Prefer a Start menu shortcut? Paste this into PowerShell. It needs no admin rights.
@@ -85,7 +86,7 @@ Needs 64-bit Windows 10 or 11. The glass effect needs Windows 11.
 
 | | **Splitcast** | Windows 11 Shared Audio | WaveSync 1.1.1 | Voicemeeter |
 |---|:---:|:---:|:---:|:---:|
-| Download | **122 KB** | Built in | 51 MB | 44 MB |
+| Download | **130 KB** | Built in | 51 MB | 44 MB |
 | Ordinary Bluetooth headphones | ✅ | ❌ needs [LE Audio][le] | ✅ | ✅ |
 | Devices at once | **8** | [2][le] | Not stated | [3 in Banana][banana] |
 | Corrects clock drift | ✅ | Not stated | ❌ | Not checked |
@@ -103,7 +104,7 @@ Voicemeeter zip. Spotted something out of date? Please open an issue.</sub>
 
 | | In the tray | Window open |
 |---|:---:|:---:|
-| Processor while sharing | 1.4% of one core | 9% of one core |
+| Processor while sharing | 1 to 5% of one core | 12% of one core |
 | Memory | 30 MB | 30 MB |
 
 Idle, it uses no processor time at all. In recorded output from Bluetooth earbuds, timing moved by 0.12 ms
@@ -133,7 +134,7 @@ adds a delay of its own, so turn it off for the tightest match.
 <summary><b>My Bluetooth headphones suddenly sound quiet, muffled or noisy.</b></summary><br>
 
 Something is probably using their microphone. Bluetooth headphones drop to phone-call quality whenever an app
-does, with or without Splitcast. In **Windows Settings → System → Sound → Input**, choose your PC's own
+does, with or without Splitcast, which warns you when it happens. In **Windows Settings → System → Sound → Input**, choose your PC's own
 microphone instead.
 </details>
 
@@ -141,6 +142,7 @@ microphone instead.
 <summary><b>What happens when I close the window?</b></summary><br>
 
 Splitcast stops and quits. To keep sharing without the window, use the minimise button: it goes to the tray.
+Prefer the close button to do that too? Turn on **Keep playing when I close it** in Settings.
 </details>
 
 <details>
@@ -160,8 +162,9 @@ and joins when the phone lets go.
 <details>
 <summary><b>Does it record or send anything?</b></summary><br>
 
-No. It never connects to the internet, and keeps about a second of sound in memory to do its job. The only
-file it writes is your settings, in <code>%APPDATA%\Splitcast</code>.
+No. It never connects to the internet itself (**Check for updates** opens this page in your browser), and keeps about a second of sound in memory to do its job. The only
+file it writes is your settings, in <code>%APPDATA%\Splitcast</code>. Opening at sign-in, if you turn it on, adds
+one Windows start-up entry.
 </details>
 
 <details>
