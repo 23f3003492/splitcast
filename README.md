@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://github.com/23f3003492/splitcast/releases/latest"><img src="docs/banner.png" alt="Splitcast. Share the sound. Not the earbud. Under 300 KB."></a>
+  <a href="https://github.com/23f3003492/splitcast/releases/latest"><img src="docs/hero.png" alt="Splitcast. Share the sound. Not the earbud. Under 300 KB."></a>
 </p>
 
 <p align="center">

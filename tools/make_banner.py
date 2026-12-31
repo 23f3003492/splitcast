@@ -1,4 +1,4 @@
-"""Builds docs/banner.png and docs/demo.webp from captures of the real window. Needs Pillow.
+"""Builds docs/hero.png and docs/demo.webp from captures of the real window. Needs Pillow.
 
 usage: make_banner.py [DARK.png LIGHT.png] FRAMES_DIR   (captures of the window alone)
 """
@@ -41,7 +41,7 @@ def banner(dark, light):
     d.text((116, 452), "Not the earbud.", font=font(100, 700), fill=(245, 247, 250))
     d.text((117, 620), "Under 300 KB.", font=font(72, 700), fill=(92, 230, 194))
     d.text((120, 744), "One PC, up to eight headphones. Nothing to install.", font=font(32, 400), fill=(170, 180, 194))
-    b.save(ROOT / "docs/banner.png", optimize=True)
+    b.save(ROOT / "docs/hero.png", optimize=True)
 
 def demo(folder):
     files = sorted(pathlib.Path(folder).glob("*.png")); out = []
