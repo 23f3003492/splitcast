@@ -1,6 +1,6 @@
 name: My headphones or speaker
 description: Tell us how Splitcast works with your device, good or bad
-labels: [device]
+labels: [help wanted]
 body:
   - type: input
     attributes:

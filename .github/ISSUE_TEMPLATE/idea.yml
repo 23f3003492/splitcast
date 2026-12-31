@@ -1,6 +1,6 @@
 name: Idea
 description: Something Splitcast could do
-labels: [idea]
+labels: [enhancement]
 body:
   - type: textarea
     attributes:

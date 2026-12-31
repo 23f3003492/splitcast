@@ -1,6 +1,6 @@
 name: Translation
 description: Fix a translation, or offer a new language
-labels: [translation]
+labels: [documentation]
 body:
   - type: input
     attributes:
