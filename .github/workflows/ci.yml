@@ -21,6 +21,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Check the documentation
+        run: python tools/check_docs.py
       - uses: ./.github/actions/toolchain
       # Fails if a check or test fails, or if the app outgrows its size limit.
       - run: ./build.ps1 -Test -Package
