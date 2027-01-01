@@ -44,3 +44,6 @@ Update `version` in `package.blood` and `VERSION` in `src/ui/view.blood`, add a 
 
 Once it is published, `.\tools\winget.ps1 0.1.0` writes and checks the files for a pull request to
 [winget-pkgs](https://github.com/microsoft/winget-pkgs).
+
+For the Microsoft Store, `.\tools\store.ps1` packs the built app. It needs the name and publisher shown in Partner
+Center under Product identity.
