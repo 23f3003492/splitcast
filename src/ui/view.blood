@@ -464,7 +464,7 @@ priv fn share(a: splitcast.model.App, mut s: Screen, p: splitcast.paint.Painter,
     }
 }
 
-pub const VERSION: str = "0.5.0"
+pub const VERSION: str = "0.5.1"
 priv const UPDATES: str = "Version $VERSION. Check for updates"
 priv const REPORT: str = "Report a problem"
 priv const LOOKS: [str; 3] = ["Auto", "Light", "Dark"]

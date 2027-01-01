@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1
+
+- **Fixed Tab getting stuck in Settings.** Every setting can now be reached by keyboard and is spoken by screen readers.
+- Ready for the Microsoft Store: opening at sign-in and checking for updates follow the Store's way when installed from
+  there.
+
 ## 0.5.0
 
 - **Speaks to screen readers.** Narrator, NVDA and others say each control, its setting, and when sharing starts or
