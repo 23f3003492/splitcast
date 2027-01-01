@@ -7,7 +7,9 @@
 .EXAMPLE
     .\tools\store.ps1 -Name 12345Someone.Splitcast -Publisher 'CN=ABCD...' -PublisherName 'Someone'
 #>
-param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Publisher, [Parameter(Mandatory)][string]$PublisherName)
+param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Publisher, [Parameter(Mandatory)][string]$PublisherName,
+    # Exactly the name reserved in Partner Center. The Start menu still says Splitcast.
+    [string]$StoreName = 'Splitcast')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $sdk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
@@ -34,7 +36,7 @@ $manifest = @"
   IgnorableNamespaces="uap uap10 desktop rescap">
   <Identity Name="$(& $safe $Name)" Publisher="$(& $safe $Publisher)" Version="$version.0" ProcessorArchitecture="x64" />
   <Properties>
-    <DisplayName>Splitcast</DisplayName>
+    <DisplayName>$(& $safe $StoreName)</DisplayName>
     <PublisherDisplayName>$(& $safe $PublisherName)</PublisherDisplayName>
     <Logo>images\StoreLogo.png</Logo>
   </Properties>
