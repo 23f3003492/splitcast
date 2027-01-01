@@ -17,6 +17,9 @@ if (-not $sdk) { throw 'Install the Windows SDK first.' }
 function Invoke-Tool([string]$tool) { $out = & (Join-Path $sdk.DirectoryName $tool) @args; if ($LASTEXITCODE) { $out | Out-Host; throw "$tool failed" } }
 
 $version = [regex]::Match((Get-Content "$root\package.blood" -Raw), 'version: "([^"]+)"').Groups[1].Value
+# The Store refuses versions that start with 0, so its first number is one higher: 0.5.1 is 1.5.1.0 there.
+$parts = $version.Split('.')
+$storeVersion = "$([int]$parts[0] + 1).$($parts[1]).$($parts[2]).0"
 $store = "$root\build\store"
 $files = "$store\files"
 if (Test-Path $files) { Remove-Item $files -Recurse -Force }
@@ -34,7 +37,7 @@ $manifest = @"
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap uap10 desktop rescap">
-  <Identity Name="$(& $safe $Name)" Publisher="$(& $safe $Publisher)" Version="$version.0" ProcessorArchitecture="x64" />
+  <Identity Name="$(& $safe $Name)" Publisher="$(& $safe $Publisher)" Version="$storeVersion" ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>$(& $safe $StoreName)</DisplayName>
     <PublisherDisplayName>$(& $safe $PublisherName)</PublisherDisplayName>
