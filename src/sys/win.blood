@@ -25,9 +25,14 @@ pub fn seconds() -> f64 needs { Kernel } {
 }
 
 /// A NUL-terminated UTF-16 copy of `s` that the caller frees.
-pub fn wstr(s: str) -> u64 needs { std.Unsafe, Heap } {
+pub fn wstr(s: str) -> u64 needs { std.Unsafe, Heap } { wide(s, 0) }
+
+/// The same, `lead` bytes into its block. With room, its length in bytes sits just before the
+/// letters, the way COM likes it.
+pub fn wide(s: str, lead: u64) -> u64 needs { std.Unsafe, Heap } {
     let units = std.utf16.utf8_to_utf16(s)
-    let p = alloc((units.len() + 1) * 2)
+    let p = alloc(lead + (units.len() + 1) * 2) + lead
+    if lead > 0 { w32(p - 4, (units.len() * 2).to_u32()) }
     for i in 0..units.len() { w16(p + i * 2, units[i]) }
     p
 }

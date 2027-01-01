@@ -51,6 +51,7 @@ pub shareable extern service User {
     fn window_rect(h: u64, @ptr mut r: [i32]) -> i32 = "GetWindowRect"
     fn extend(h: u64, margins: u64) -> i32 = "DwmExtendFrameIntoClientArea"
     fn dwm_set(h: u64, attr: u32, value: u64, size: u32) -> i32 = "DwmSetWindowAttribute"
+    fn package_family(size: u64, buf: u64) -> i32 = "GetCurrentPackageFamilyName"
     fn reg_set(key: u64, sub: u64, name: u64, kind: u32, data: u64, size: u32) -> i32 = "RegSetKeyValueW"
     fn reg_drop(key: u64, sub: u64, name: u64) -> i32 = "RegDeleteKeyValueW"
     fn module_path(module: u64, buf: u64, n: u32) -> u32 = "GetModuleFileNameW"
@@ -143,8 +144,23 @@ pub fn registry_number(sub: str, name: str, fallback: u32) -> u32 needs { std.Un
 
 priv const RUN: str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run"
 
+/// The app's Store identity, or "" when it runs as a plain file.
+pub fn store_name() -> str needs { std.Unsafe, Heap, User } {
+    let p = alloc(520)
+    w32(p, 250)
+    let name = if User.package_family(p, p + 8) == 0 { read_wstr(p + 8) } else { "" }
+    free(p)
+    name
+}
+
 /// Whether Windows opens Splitcast at sign-in.
 pub fn starts_with_windows() -> bool needs { std.Unsafe, Heap, User } {
+    let store = store_name()
+    // Windows keeps a Store app's choice itself: 2 is on, 4 is on for everyone.
+    if !store.is_empty() {
+        let at = "Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\SystemAppData\\$store\\Splitcast"
+        return registry_number(at, "State", 0) & 6 != 0
+    }
     let a = wstr(RUN)
     let b = wstr("Splitcast")
     let ok = User.reg_get(0xFFFF_FFFF_8000_0001, a, b, 2, 0, 0, 0) == 0
@@ -160,10 +176,9 @@ pub fn start_with_windows(on: bool) needs { std.Unsafe, Heap, User } {
     if on {
         let path = alloc(2_048)
         let _ = User.module_path(0, path, 1_000)
-        let line = "\"${read_wstr(path)}\" --tray"
-        let w = wstr(line)
-        let _ = User.reg_set(0xFFFF_FFFF_8000_0001, a, b, 1, w, ((std.utf16.utf8_to_utf16(line).len() + 1) * 2).to_u32())
-        free(w)
+        let w = wide("\"${read_wstr(path)}\" --tray", 8)
+        let _ = User.reg_set(0xFFFF_FFFF_8000_0001, a, b, 1, w, r32(w - 4) + 2)
+        free(w - 8)
         free(path)
     } else { let _ = User.reg_drop(0xFFFF_FFFF_8000_0001, a, b) }
     free(a)

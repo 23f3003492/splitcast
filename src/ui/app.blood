@@ -19,6 +19,8 @@ priv struct Win {
     tray_reborn: u32
     /// Sharing should begin once devices are known.
     eager: bool
+    /// Installed from the Microsoft Store.
+    store: bool
     /// The heading last spoken, so it is said once each time it changes.
     told: str
 }
@@ -69,13 +71,13 @@ pub fn run(quietly: bool) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.
     let win = Win {
         h: hwnd, m, icon, control: 0, app, screen: splitcast.view.Screen.new(), painter: splitcast.paint.Painter.new()
         theme: splitcast.paint.Theme.pick(true), settings, timer: 0, watched: false, told_tray: false
-        tray_reborn: splitcast.sys.User.register_message(reborn), eager: false, told: ""
+        tray_reborn: splitcast.sys.User.register_message(reborn), eager: false, store: !splitcast.sys.store_name().is_empty(), told: ""
     }
     win.screen.height = tall
     win.eager = win.app.prefs.eager
     win.screen.at_login = splitcast.sys.starts_with_windows()
     // The app may have moved since; keep the sign-in entry pointing here.
-    if win.screen.at_login { splitcast.sys.start_with_windows(true) }
+    if win.screen.at_login && !win.store { splitcast.sys.start_with_windows(true) }
     splitcast.sys.free(reborn)
     // Let the frame cover the window, and ask for acrylic behind it (Windows 11 only).
     for i in 0..4u64 { splitcast.sys.w32(m + i * 4, 0xFFFF_FFFF) }
@@ -453,8 +455,10 @@ priv fn press(mut win: Win, spot: splitcast.view.Spot) needs { std.Unsafe, split
             pace(mut win)
         }
         .Add => splitcast.sys.open_uri("ms-settings:bluetooth")
-        .Gear => {
+        .Gear | .Done => {
             win.screen.panel = !win.screen.panel
+            // It can also be changed in Windows Settings.
+            win.screen.at_login = splitcast.sys.starts_with_windows()
             win.screen.focus = .Gear
         }
         .Theme(i) => {
@@ -464,6 +468,8 @@ priv fn press(mut win: Win, spot: splitcast.view.Spot) needs { std.Unsafe, split
         }
         .Pref(i) => {
             match i {
+                // Windows lets only people, not Store apps, turn this on.
+                0 if win.store => splitcast.sys.open_uri("ms-settings:startupapps")
                 0 => {
                     win.screen.at_login = !win.screen.at_login
                     splitcast.sys.start_with_windows(win.screen.at_login)
@@ -476,7 +482,7 @@ priv fn press(mut win: Win, spot: splitcast.view.Spot) needs { std.Unsafe, split
             save(win)
         }
         .Report => splitcast.sys.open_uri("https://github.com/23f3003492/splitcast/issues/new/choose")
-        .Updates => splitcast.sys.open_uri("https://github.com/23f3003492/splitcast/releases/latest")
+        .Updates => splitcast.sys.open_uri(if win.store { "ms-windows-store://downloadsandupdates" } else { "https://github.com/23f3003492/splitcast/releases/latest" })
         .Hide => tuck(mut win)
         .Close => leave(mut win)
         _ => {}
@@ -525,15 +531,11 @@ priv fn adjust(mut win: Win, spot: splitcast.view.Spot, at: u64) needs { splitca
 
 /// `again` is a key repeating because it is held down.
 priv fn key(mut win: Win, code: u64, again: bool) needs { std.Unsafe, splitcast.sys.Heap, splitcast.sys.Com, splitcast.sys.Kernel, splitcast.sys.User, splitcast.sys.Threads, splitcast.sys.Files } {
-    let spots = win.screen.areas.len()
     let before = win.told.clone()
     match code {
         9 => {
             win.screen.keys = true
-            let at: u64 = 0
-            for i in 0..spots { if win.screen.areas[i].spot == win.screen.focus { at = i } }
-            let back = splitcast.sys.User.key_state(16) < 0
-            if spots > 0 { win.screen.focus = win.screen.areas[(at + if back { spots - 1 } else { 1 }) % spots].spot }
+            win.screen.focus = win.screen.after(splitcast.sys.User.key_state(16) < 0)
             win.screen.follow()
         }
         13 | 32 => {

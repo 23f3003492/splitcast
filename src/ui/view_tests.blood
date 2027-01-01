@@ -26,8 +26,21 @@ test "a screen reader hears each control's name, kind and setting" {
     a.rows[1].on = false
     assert spoken(a, s, .Share) == "Tick a device to share, button"
     assert spoken(a, s, .Gear) == "Settings, button"
-    s.panel = true
-    assert spoken(a, s, .Gear) == "Done, button"
+    assert spoken(a, s, .Done) == "Done, button"
     assert spoken(a, s, .Theme(0)) == "Auto look, chosen"
     assert spoken(a, s, .Pref(3)) == "Include new headphones, switch, on"
+}
+
+test "Tab visits every setting once and comes back round" {
+    let s = Screen.new()
+    let order = [Spot.Gear, .Hide, .Close, .Theme(0), .Theme(1), .Pref(0), .Updates, .Done]
+    for spot in order { s.areas.push(Area { spot, x: 0.0, y: 0.0, w: 1.0, h: 1.0 }) }
+    s.focus = .Gear
+    for i in 1..order.len() {
+        s.focus = s.after(false)
+        assert s.focus == order[i]
+    }
+    assert s.after(false) == .Gear
+    s.focus = .Gear
+    assert s.after(true) == .Done
 }

@@ -20,7 +20,7 @@ priv const MIDDLE: f32 = 188.0
 pub const BARS: u64 = 30
 
 /// Everything that can be clicked, dragged or reached with Tab.
-@derive(Copy, Eq) pub enum Spot { None, Hide, Close, Gear, Theme(u64), Pref(u64), Updates, Report, HostSwitch, HostVolume, Switch(u64), Volume(u64), Sync(u64), Delay(u64), Add, Share }
+@derive(Copy, Eq) pub enum Spot { None, Hide, Close, Gear, Done, Theme(u64), Pref(u64), Updates, Report, HostSwitch, HostVolume, Switch(u64), Volume(u64), Sync(u64), Delay(u64), Add, Share }
 
 @derive(Copy) pub struct Area { pub spot: Spot, pub x: f32, pub y: f32, pub w: f32, pub h: f32 }
 
@@ -66,6 +66,15 @@ pub fn Screen.at(s: Screen, x: f32, y: f32) -> Spot {
         if inside && !(listed(a.spot) && (y < LIST || y > s.height - FOOT)) { hit = a.spot }
     }
     hit
+}
+
+/// The control Tab moves to, or Shift + Tab if `back`.
+pub fn Screen.after(s: Screen, back: bool) -> Spot {
+    let n = s.areas.len()
+    if n == 0 { return .None }
+    let at: u64 = 0
+    for i in 0..n { if s.areas[i].spot == s.focus { at = i } }
+    s.areas[(at + if back { n - 1 } else { 1 }) % n].spot
 }
 
 /// Where `x` falls along a slider, 0 to 1.
@@ -456,6 +465,8 @@ priv fn share(a: splitcast.model.App, mut s: Screen, p: splitcast.paint.Painter,
 }
 
 pub const VERSION: str = "0.5.0"
+priv const UPDATES: str = "Version $VERSION. Check for updates"
+priv const REPORT: str = "Report a problem"
 priv const LOOKS: [str; 3] = ["Auto", "Light", "Dark"]
 priv const CHOICES: [str; 5] = ["Open when I sign in", "Start sharing right away", "Keep playing when I close it", "Include new headphones", "Warn me if a mic hurts the sound"]
 
@@ -465,14 +476,15 @@ pub fn spoken(a: splitcast.model.App, s: Screen, spot: Spot) -> str {
         .None => ""
         .Hide => "Minimise, button"
         .Close => "Close, button"
-        .Gear => if s.panel { "Done, button" } else { "Settings, button" }
+        .Gear => "Settings, button"
+        .Done => "Done, button"
         .Theme(i) => "${LOOKS[i]} look, ${if a.prefs.theme == i { "chosen" } else { "not chosen" }}"
         .Pref(i) => {
             let on = match i { 0 => s.at_login, 1 => a.prefs.eager, 2 => a.prefs.stay, 3 => a.prefs.include, _ => a.prefs.mic }
             "${CHOICES[i]}, switch, ${said(on)}"
         }
-        .Updates => "Version $VERSION. Check for updates, link"
-        .Report => "Report a problem, link"
+        .Updates => "$UPDATES, link"
+        .Report => "$REPORT, link"
         .HostSwitch => "${host_name(a)}, switch, ${said(!a.host_muted)}. ${host_status(a)}"
         .HostVolume => "${host_name(a)} volume, slider, ${a.host_level} percent"
         .Switch(i) => "${friendly(a, i)}, switch, ${said(a.rows[i].on)}. ${status(a, a.rows[i], s.quiet())}"
@@ -514,13 +526,13 @@ priv fn settings(a: splitcast.model.App, mut s: Screen, p: splitcast.paint.Paint
     p.text("Devices", .Body, .Left, EDGE + 4.0, y, WIDE, 24.0, t.muted)
     y = choices(mut s, p, t, y + 28.0, row, 3, [("\u{E7F6}", CHOICES[3], a.prefs.include), ("\u{E720}", CHOICES[4], a.prefs.mic)]) + 8.0
 
-    for (spot, name, x, w) in [(Spot.Updates, "Version $VERSION. Check for updates", EDGE + 4.0, 252.0f32), (.Report, "Report a problem", WIDTH - EDGE - 132.0, 128.0)] {
+    for (spot, name, x, w) in [(Spot.Updates, UPDATES, EDGE + 4.0, 252.0f32), (.Report, REPORT, WIDTH - EDGE - 132.0, 128.0)] {
         s.areas.push(Area { spot, x, y, w, h: 32.0 })
         p.text(name, .Body, if spot == .Updates { .Left } else { .Right }, x, y, w, 32.0, if s.hover == spot { t.text } else { t.muted })
     }
-    let b = Area { spot: .Gear, x: EDGE, y: s.height - FOOT + 16.0, w: WIDE, h: 56.0 }
+    let b = Area { spot: .Done, x: EDGE, y: s.height - FOOT + 16.0, w: WIDE, h: 56.0 }
     s.areas.push(b)
-    p.fill(b.x, b.y, b.w, b.h, 20.0, t.button, if s.held == .Gear { 0.8 } else if s.hover == .Gear { 0.92 } else { 1.0 })
+    p.fill(b.x, b.y, b.w, b.h, 20.0, t.button, if s.held == .Done { 0.8 } else if s.hover == .Done { 0.92 } else { 1.0 })
     p.text("Done", .Action, .Center, b.x, b.y, b.w, b.h, t.on_button)
 }
 

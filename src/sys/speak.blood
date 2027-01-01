@@ -5,7 +5,7 @@ namespace splitcast.sys
 pub shareable extern service Speech {
     @c_symbol("splitcast_say_query")
     fn query() -> std.ffi.CFn<fn(u64, u64, u64) -> i32>
-    @c_symbol("splitcast_say_ref")
+    @c_symbol("splitcast_ref")
     fn count() -> std.ffi.CFn<fn(u64) -> u32>
     @c_symbol("splitcast_say_options")
     fn options() -> std.ffi.CFn<fn(u64, u64) -> i32>
@@ -33,10 +33,6 @@ pub fn splitcast_say_query(this: u64, iid: u64, out: u64) -> i32 {
         if known { 0 } else { -2_147_467_262 }
     }
 }
-
-/// It lives as long as the app, so nobody needs to count.
-@c_fn("splitcast_say_ref")
-pub fn splitcast_say_ref(_this: u64) -> u32 { 1 }
 
 @c_fn("splitcast_say_options")
 pub fn splitcast_say_options(_this: u64, out: u64) -> i32 {
@@ -93,18 +89,9 @@ pub fn say(h: u64, text: str) needs { std.Unsafe, Heap, Com, User } {
     let me = User.kept(h, KEEP)
     // Nobody has asked, or Windows 10 is older than version 1709.
     if me == 0 || r64(me + NOTIFY) == 0 { return }
-    let (said, id) = (bstr(text), bstr("splitcast"))
+    let (said, id) = (wide(text, 8), wide("splitcast", 8))
     // An action finished; the newest matters most.
     let _ = Com.call4(r64(me + NOTIFY), me, 2, 1, said, id)
     free(said - 8)
     free(id - 8)
-}
-
-/// Text the way COM likes it: its length in bytes sits just before the letters.
-priv fn bstr(s: str) -> u64 needs { std.Unsafe, Heap } {
-    let units = std.utf16.utf8_to_utf16(s)
-    let p = alloc(8 + (units.len() + 1) * 2) + 8
-    w32(p - 4, (units.len() * 2).to_u32())
-    for i in 0..units.len() { w16(p + i * 2, units[i]) }
-    p
 }

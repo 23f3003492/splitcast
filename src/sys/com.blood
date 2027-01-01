@@ -34,30 +34,27 @@ pub shareable extern service Ole {
 /// The address of method `slot` of a COM object.
 pub fn slot(obj: u64, n: u64) -> u64 needs { std.Unsafe } { r64(r64(obj) + n * 8) }
 
+/// `AddRef` and `Release` for the objects we hand to Windows: they live as long as the app, so
+/// nothing is counted.
+@c_fn("splitcast_ref")
+pub fn splitcast_ref(_this: u64) -> u32 { 1 }
+
 pub fn release(obj: u64) needs { std.Unsafe, Com } {
     if obj != 0 { let _ = Com.call0(slot(obj, 2), obj) }
 }
 
 /// Writes a GUID from its usual text form, `XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX`, and returns `p`.
 pub fn guid(p: u64, text: str) -> u64 needs { std.Unsafe } {
-    let bytes: Vec<u8> = []
-    let high: Option<u8> = .None
+    // The first three groups are stored little-endian, the rest as written.
+    let order: [u8; 16] = [3, 2, 1, 0, 5, 4, 7, 6, 8, 9, 10, 11, 12, 13, 14, 15]
+    let n: u64 = 0
     for i in 0..text.len() {
         let c = text.byte(i)
-        if c == '-' { continue }
-        let v = hex(c)
-        match high {
-            .None => { high = .Some(v) }
-            .Some(h) => {
-                bytes.push(h * 16 + v)
-                high = .None
-            }
-        }
+        if c == '-' || n > 31 { continue }
+        let at = p + order[n / 2].to_u64()
+        w8(at, if n % 2 == 0 { hex(c) * 16 } else { r8(at) + hex(c) })
+        n += 1
     }
-    assert bytes.len() == 16
-    // The first three groups are stored little-endian, the rest as written.
-    let order: [u64; 16] = [3, 2, 1, 0, 5, 4, 7, 6, 8, 9, 10, 11, 12, 13, 14, 15]
-    for i in 0..16u64 { w8(p + i, bytes[order[i]]) }
     p
 }
 

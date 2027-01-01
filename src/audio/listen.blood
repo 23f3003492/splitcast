@@ -5,7 +5,7 @@ namespace splitcast.listen
 pub shareable extern service Entry {
     @c_symbol("splitcast_vol_query")
     fn query() -> std.ffi.CFn<fn(u64, u64, u64) -> i32>
-    @c_symbol("splitcast_vol_ref")
+    @c_symbol("splitcast_ref")
     fn count() -> std.ffi.CFn<fn(u64) -> u32>
     @c_symbol("splitcast_vol_notify")
     fn notify() -> std.ffi.CFn<fn(u64, u64) -> i32>
@@ -17,10 +17,6 @@ pub fn splitcast_vol_query(this: u64, _iid: u64, out: u64) -> i32 {
     provide { std.Unsafe } { splitcast.sys.w64(out, this) }
     0
 }
-
-/// `AddRef` and `Release`: the object lives as long as the app, so nothing is counted.
-@c_fn("splitcast_vol_ref")
-pub fn splitcast_vol_ref(_this: u64) -> u32 { 1 }
 
 /// `OnNotify`: passes the new volume and mute straight to the window.
 @c_fn("splitcast_vol_notify")
