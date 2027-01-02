@@ -100,10 +100,10 @@ they came from with the [GitHub CLI](https://cli.github.com):
 gh attestation verify splitcast.exe --repo 23f3003492/splitcast
 ```
 
-## Start in three steps
+## Usage
 
-1. **Open** Splitcast.
-2. **Tick** everyone who should listen.
+1. Connect your headphones to Windows as usual.
+2. Open Splitcast and tick the devices you want.
 3. Press **Share**.
 
 ## Works with
