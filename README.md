@@ -31,25 +31,19 @@ processor time. Every update is checked automatically and **can't be released if
 
 <img src="docs/demo.webp" align="right" width="300" alt="Pressing Share: sound flows from the PC and splits to two listeners">
 
-## Film night, without the wires
+## What it does
 
-You have one laptop, two people and two pairs of headphones. Windows plays to one of them.
+Windows plays sound to one output at a time. If two people want to watch something on the same laptop with their own
+headphones, one of them is out of luck.
 
-Splitcast plays to both. Or all eight.
+Splitcast captures whatever the PC is playing and sends it to up to eight outputs at once.
 
-🎧 &nbsp;**Any headphones.** Bluetooth, wired or USB, any brand.
-
-🎚️ &nbsp;**Your own volume.** Loud for you, quiet for them.
-
-⏱️ &nbsp;**Always in time.** No one hears the punchline first.
-
-🌙 &nbsp;**Quiet room.** Mute the PC. Everyone keeps listening.
-
-👀 &nbsp;**See who's listening.** Everyone hearing it lights up.
-
-🔒 &nbsp;**Private.** Free, no account, works offline.
-
-⌨️ &nbsp;**For everyone.** Works by keyboard and speaks to screen readers.
+- Works with Bluetooth, wired and USB headphones. They don't need to match or support LE Audio.
+- Each output has its own volume.
+- Outputs are kept in sync while they play, with a manual offset if one is still early.
+- The PC itself can be muted while the headphones keep playing.
+- Runs offline. No account, no telemetry.
+- Usable from the keyboard and with a screen reader.
 
 <br clear="right">
 
