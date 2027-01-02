@@ -55,7 +55,7 @@ Splitcast captures whatever the PC is playing and sends it to up to eight output
 winget install Splitcast.Splitcast
 ```
 
-Then open a new terminal and type `splitcast`. New versions can reach winget a few days after they appear here.
+Run it with `splitcast` from a new terminal. winget can lag a few days behind the releases here.
 
 ### Download
 
