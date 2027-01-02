@@ -59,12 +59,11 @@ Run it with `splitcast` from a new terminal. winget can lag a few days behind th
 
 ### Download
 
-**[Download splitcast.exe](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe)** and open it. That's the whole app, so keep it anywhere you like. Older versions
-and a zip are on the [releases page](https://github.com/23f3003492/splitcast/releases).
+Get [splitcast.exe](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe) and run it. Older versions and zips are on the
+[releases page](https://github.com/23f3003492/splitcast/releases).
 
-> [!TIP]
-> Windows may say it doesn't recognise the app. It shows this for any new program without a paid certificate; it
-> doesn't mean something was found. Choose **More info**, then **Run anyway**.
+The exe isn't code signed, so SmartScreen will probably warn you the first time. Click **More info**, then
+**Run anyway**.
 
 ### PowerShell script
 
