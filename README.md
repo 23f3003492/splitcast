@@ -74,23 +74,22 @@ irm https://raw.githubusercontent.com/23f3003492/splitcast/main/install.ps1 | ie
 Installs the latest release for the current user, checks its SHA-256 and adds a Start menu shortcut. Run it again to
 update. [Read the script](install.ps1) first if you like.
 
-<details>
-<summary><b>Update or remove it</b></summary><br>
+### Updating and uninstalling
 
-Close Splitcast first. If you turned on **Open when I sign in**, turn it off before removing the app.
+Quit Splitcast first.
 
-| | Update | Remove |
+| | Update | Uninstall |
 |---|---|---|
-| **winget** | `winget upgrade Splitcast.Splitcast` | `winget uninstall Splitcast.Splitcast` |
-| **Download** | Replace the file with the new one | Delete the file |
-| **PowerShell script** | Run the same command again | Run the command below |
+| winget | `winget upgrade Splitcast.Splitcast` | `winget uninstall Splitcast.Splitcast` |
+| exe | Replace the file | Delete the file |
+| Script | Run it again | See below |
 
 ```powershell
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/23f3003492/splitcast/main/install.ps1))) -Uninstall
 ```
 
-The script also removes your settings. The other two leave them in `%APPDATA%\Splitcast`, which you can delete.
-</details>
+The script also deletes your settings. With the other two they stay in `%APPDATA%\Splitcast`. Turn off **Open when I
+sign in** before uninstalling those, or the startup entry is left behind.
 
 <details>
 <summary><b>Check your download, or build it yourself</b></summary><br>
