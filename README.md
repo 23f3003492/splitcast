@@ -49,14 +49,6 @@ Splitcast captures whatever the PC is playing and sends it to up to eight output
 
 ## Install
 
-Pick whichever suits you. It's the same app each way, and none of them needs admin rights.
-
-| | Good for | Start menu | To update |
-|---|---|:---:|---|
-| **[winget](#winget)** | One command, built into Windows 11 | – | One command |
-| **[Download](#download)** | Trying it straight away | – | Download it again |
-| **[PowerShell script](#powershell-script)** | Keeping it like a normal app | ✅ | Run it again |
-
 ### winget
 
 ```powershell
