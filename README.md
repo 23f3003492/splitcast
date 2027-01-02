@@ -71,7 +71,8 @@ The exe isn't code signed, so SmartScreen will probably warn you the first time.
 irm https://raw.githubusercontent.com/23f3003492/splitcast/main/install.ps1 | iex
 ```
 
-Downloads the latest version, checks it against its published checksum and adds Splitcast to your Start menu.
+Installs the latest release for the current user, checks its SHA-256 and adds a Start menu shortcut. Run it again to
+update. [Read the script](install.ps1) first if you like.
 
 <details>
 <summary><b>Update or remove it</b></summary><br>
