@@ -118,48 +118,23 @@ So far it has been tested on Windows 11 with Bluetooth earbuds, built-in speaker
 something else, [please report how it went](https://github.com/23f3003492/splitcast/issues/new?template=device.yml),
 working or not.
 
-## Something not right?
+## Troubleshooting
 
-<details>
-<summary><b>Sound is behind the picture</b></summary><br>
+**Audio is behind the video.** Set one pair of headphones as the Windows output and share to the others. Most players
+correct for the delay of the default output only.
 
-Make one pair of headphones the Windows output, and share to the others. Video players adjust for the Windows output,
-but not for devices added later.
-</details>
+**Two speakers echo.** Press **Sync** on the one you hear first and delay it until they line up.
 
-<details>
-<summary><b>Two speakers echo</b></summary><br>
+**Headphones sound like a phone call.** Something is using their microphone, which switches Bluetooth headphones to a
+low quality mode. Pick another microphone in **Settings → System → Sound → Input**.
 
-Press **Sync** on the one you hear first, and hold it back until they match.
-</details>
+**Bluetooth drops out.** All the headphones share one Bluetooth radio, and some laptops can't keep up with several.
+Move closer, use fewer, or add a USB Bluetooth adapter.
 
-<details>
-<summary><b>Headphones sound quiet, muffled or noisy</b></summary><br>
+**A device is missing.** Make sure Windows shows it as connected and not only paired. Phones often grab headphones back.
 
-An app is probably using their microphone, which drops Bluetooth headphones to phone-call quality. Splitcast warns you
-when it happens. In **Windows Settings → System → Sound → Input**, choose your PC's own microphone instead.
-</details>
-
-<details>
-<summary><b>Bluetooth keeps cutting out</b></summary><br>
-
-All Bluetooth headphones share one radio, and some laptops can't feed several. Sit closer, use fewer, or add a USB
-Bluetooth adapter. Wired and USB headphones don't have this limit.
-</details>
-
-<details>
-<summary><b>My headphones don't show up</b></summary><br>
-
-Check that Windows says they are connected, not just paired. If your phone is using them, disconnect them there.
-</details>
-
-<details>
-<summary><b>Does it record or send anything?</b></summary><br>
-
-No. It never goes online, and holds about a second of sound in memory while it works. It saves only your settings.
-</details>
-
-Still stuck? See the [full troubleshooting guide](docs/troubleshooting.md), or [report a problem](https://github.com/23f3003492/splitcast/issues/new/choose).
+There's more in the [troubleshooting guide](docs/troubleshooting.md). If that doesn't help,
+[open an issue](https://github.com/23f3003492/splitcast/issues/new/choose).
 
 ## Why not just use…
 
