@@ -30,15 +30,45 @@ sekizine birden gönderir.
 - 🔒 **Gizli.** Ücretsiz, hesapsız ve çevrimdışı çalışır.
 - ⌨️ **Herkes için.** Klavyeyle kullanılır ve ekran okuyucularla konuşur.
 
-## Üç adımda başla
+## Kurulum
 
-1. **[Splitcast'i indir](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe)** ve aç. Kurulacak bir şey yok.
-2. Dinleyecek herkesi **işaretle**.
-3. **Share** düğmesine bas.
+Sana uygun olanı seç. Uygulama hepsinde aynı ve hiçbiri yönetici izni istemez.
+
+### winget
+
+```powershell
+winget install Splitcast.Splitcast
+```
+
+Sonra yeni bir terminal aç ve `splitcast` yaz.
+
+### Doğrudan indirme
+
+**[Splitcast'i indir](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe)** ve aç. Kurulacak bir şey yok.
 
 > [!TIP]
 > Windows uygulamayı tanımadığını söyleyebilir. Ücretli sertifikası olmayan her yeni programda bu uyarı çıkar; bir sorun
 > bulunduğu anlamına gelmez. **Ek bilgi**'yi, ardından **Yine de çalıştır**'ı seç.
+
+### Başlat menüsü kısayoluyla
+
+Bunu PowerShell'e yapıştır:
+
+```powershell
+irm https://raw.githubusercontent.com/23f3003492/splitcast/main/install.ps1 | iex
+```
+
+### Güncelle · Kaldır
+
+| | Güncelle | Kaldır |
+|---|---|---|
+| **winget** | `winget upgrade Splitcast.Splitcast` | `winget uninstall Splitcast.Splitcast` |
+
+## Üç adımda başla
+
+1. Splitcast'i **aç**.
+2. Dinleyecek herkesi **işaretle**.
+3. **Share** düğmesine bas.
 
 ## Neyle çalışır
 

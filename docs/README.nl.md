@@ -30,15 +30,45 @@ of naar alle acht.
 - 🔒 **Privé.** Gratis, zonder account en offline te gebruiken.
 - ⌨️ **Voor iedereen.** Werkt met het toetsenbord en praat met schermlezers.
 
-## In drie stappen beginnen
+## Installeren
 
-1. **[Download Splitcast](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe)** en open het. Je hoeft niets te installeren.
-2. **Vink** iedereen aan die meeluistert.
-3. Druk op **Share**.
+Kies wat jou het beste uitkomt. Het is steeds dezelfde app, en je hebt nooit beheerdersrechten nodig.
+
+### winget
+
+```powershell
+winget install Splitcast.Splitcast
+```
+
+Open daarna een nieuwe terminal en typ `splitcast`.
+
+### Direct downloaden
+
+**[Download Splitcast](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe)** en open het. Je hoeft niets te installeren.
 
 > [!TIP]
 > Windows kan zeggen dat het de app niet herkent. Dat gebeurt bij elk nieuw programma zonder betaald certificaat en
 > betekent niet dat er iets gevonden is. Kies **Meer informatie** en daarna **Toch uitvoeren**.
+
+### Met snelkoppeling in het Startmenu
+
+Plak dit in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/23f3003492/splitcast/main/install.ps1 | iex
+```
+
+### Bijwerken · Verwijderen
+
+| | Bijwerken | Verwijderen |
+|---|---|---|
+| **winget** | `winget upgrade Splitcast.Splitcast` | `winget uninstall Splitcast.Splitcast` |
+
+## In drie stappen beginnen
+
+1. **Open** Splitcast.
+2. **Vink** iedereen aan die meeluistert.
+3. Druk op **Share**.
 
 ## Werkt met
 

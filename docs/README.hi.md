@@ -29,15 +29,45 @@
 - 🔒 **प्राइवेट।** मुफ़्त, बिना अकाउंट के, और बिना इंटरनेट के चलता है।
 - ⌨️ **सबके लिए।** कीबोर्ड से चलता है और स्क्रीन रीडर के साथ बोलता है।
 
-## तीन आसान स्टेप
+## इंस्टॉल करें
 
-1. **[Splitcast डाउनलोड करें](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe)** और खोलें। कुछ इंस्टॉल नहीं करना है।
-2. जिन्हें सुनना है, उन सब पर **टिक** करें।
-3. **Share** दबाएँ।
+जो तरीका आसान लगे, वही चुनें। ऐप हर बार वही है, और किसी में भी एडमिन की इजाज़त नहीं चाहिए।
+
+### winget
+
+```powershell
+winget install Splitcast.Splitcast
+```
+
+फिर नया टर्मिनल खोलें और `splitcast` टाइप करें।
+
+### सीधे डाउनलोड
+
+**[Splitcast डाउनलोड करें](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe)** और खोलें। कुछ इंस्टॉल नहीं करना है।
 
 > [!TIP]
 > Windows कह सकता है कि वह इस ऐप को नहीं पहचानता। बिना पेड सर्टिफ़िकेट वाले हर नए ऐप पर यह दिखता है। इसका मतलब यह नहीं
 > कि कोई ख़तरा मिला है। **More info** चुनें, फिर **Run anyway**।
+
+### Start मेन्यू में शॉर्टकट के साथ
+
+इसे PowerShell में पेस्ट करें:
+
+```powershell
+irm https://raw.githubusercontent.com/23f3003492/splitcast/main/install.ps1 | iex
+```
+
+### अपडेट · अनइंस्टॉल
+
+| | अपडेट | अनइंस्टॉल |
+|---|---|---|
+| **winget** | `winget upgrade Splitcast.Splitcast` | `winget uninstall Splitcast.Splitcast` |
+
+## तीन आसान स्टेप
+
+1. Splitcast **खोलें**।
+2. जिन्हें सुनना है, उन सब पर **टिक** करें।
+3. **Share** दबाएँ।
 
 ## किसके साथ चलता है
 

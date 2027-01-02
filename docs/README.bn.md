@@ -29,15 +29,45 @@
 - 🔒 **ব্যক্তিগত।** বিনামূল্যে, অ্যাকাউন্ট ছাড়াই, অফলাইনেও চলে।
 - ⌨️ **সবার জন্য।** কিবোর্ড দিয়ে চালানো যায় এবং স্ক্রিন রিডারের সঙ্গে কাজ করে।
 
-## তিন ধাপে শুরু করুন
+## ইনস্টল করুন
 
-1. **[Splitcast ডাউনলোড করুন](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe)** এবং খুলুন। কিছু ইনস্টল করতে হবে না।
-2. যারা শুনবে তাদের সবাইকে **টিক** দিন।
-3. **Share** চাপুন।
+যেভাবে সুবিধা হয় সেভাবেই নিন। সব ক্ষেত্রে অ্যাপ একই, আর কোনোটিতেই অ্যাডমিনের অনুমতি লাগে না।
+
+### winget
+
+```powershell
+winget install Splitcast.Splitcast
+```
+
+তারপর নতুন একটি টার্মিনাল খুলে `splitcast` লিখুন।
+
+### সরাসরি ডাউনলোড
+
+**[Splitcast ডাউনলোড করুন](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe)** এবং খুলুন। কিছু ইনস্টল করতে হবে না।
 
 > [!TIP]
 > Windows বলতে পারে যে এটি অ্যাপটিকে চেনে না। পেইড সার্টিফিকেট নেই এমন প্রতিটি নতুন প্রোগ্রামেই এটি দেখায়; এর মানে এই নয় যে
 > কোনো সমস্যা পাওয়া গেছে। **More info** বেছে নিন, তারপর **Run anyway**।
+
+### Start মেনুতে শর্টকাটসহ
+
+এটি PowerShell-এ পেস্ট করুন:
+
+```powershell
+irm https://raw.githubusercontent.com/23f3003492/splitcast/main/install.ps1 | iex
+```
+
+### আপডেট · আনইনস্টল
+
+| | আপডেট | আনইনস্টল |
+|---|---|---|
+| **winget** | `winget upgrade Splitcast.Splitcast` | `winget uninstall Splitcast.Splitcast` |
+
+## তিন ধাপে শুরু করুন
+
+1. Splitcast **খুলুন**।
+2. যারা শুনবে তাদের সবাইকে **টিক** দিন।
+3. **Share** চাপুন।
 
 ## যা যা দিয়ে চলে
 

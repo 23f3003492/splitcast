@@ -30,15 +30,45 @@
 - 🔒 **안전한 개인 정보.** 무료이고, 계정이 필요 없으며, 오프라인에서도 작동합니다.
 - ⌨️ **누구나.** 키보드로 쓸 수 있고 화면 읽기 프로그램도 지원합니다.
 
-## 세 단계로 시작하기
+## 설치
 
-1. **[Splitcast 다운로드](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe)** 후 실행하세요. 설치할 것이 없습니다.
-2. 함께 들을 사람을 모두 **체크** 하세요.
-3. **Share** 버튼을 누르세요.
+편한 방법을 고르세요. 어느 방법이든 같은 앱이며, 관리자 권한이 필요 없습니다.
+
+### winget
+
+```powershell
+winget install Splitcast.Splitcast
+```
+
+그런 다음 새 터미널을 열고 `splitcast` 를 입력하세요.
+
+### 직접 다운로드
+
+**[Splitcast 다운로드](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe)** 후 실행하세요. 설치할 것이 없습니다.
 
 > [!TIP]
 > Windows에서 인식할 수 없는 앱이라고 표시할 수 있습니다. 유료 인증서가 없는 새 프로그램에는 항상 나오는 안내이며,
 > 문제가 발견됐다는 뜻이 아닙니다. **추가 정보** 를 누른 다음 **실행** 을 선택하세요.
+
+### 시작 메뉴에 추가
+
+PowerShell에 다음을 붙여넣으세요.
+
+```powershell
+irm https://raw.githubusercontent.com/23f3003492/splitcast/main/install.ps1 | iex
+```
+
+### 업데이트 · 제거
+
+| | 업데이트 | 제거 |
+|---|---|---|
+| **winget** | `winget upgrade Splitcast.Splitcast` | `winget uninstall Splitcast.Splitcast` |
+
+## 세 단계로 시작하기
+
+1. Splitcast를 **실행** 하세요.
+2. 함께 들을 사람을 모두 **체크** 하세요.
+3. **Share** 버튼을 누르세요.
 
 ## 지원하는 기기
 

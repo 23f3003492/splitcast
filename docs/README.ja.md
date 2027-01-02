@@ -29,15 +29,45 @@
 - 🔒 **プライベート。** 無料、アカウント不要、オフラインで動きます。
 - ⌨️ **誰にでも。** キーボードで操作でき、スクリーンリーダーにも対応しています。
 
-## 3 ステップで始める
+## インストール
 
-1. **[Splitcast をダウンロード](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe)** して開きます。インストールは不要です。
-2. 一緒に聞く人を全員 **チェック** します。
-3. **Share** を押します。
+お好きな方法を選んでください。どの方法でもアプリは同じで、管理者権限は不要です。
+
+### winget
+
+```powershell
+winget install Splitcast.Splitcast
+```
+
+そのあと新しいターミナルを開き、`splitcast` と入力します。
+
+### 直接ダウンロード
+
+**[Splitcast をダウンロード](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe)** して開きます。インストールは不要です。
 
 > [!TIP]
 > Windows に「認識されないアプリ」と表示されることがあります。有料の証明書がない新しいプログラムには必ず出る表示で、
 > 問題が見つかったという意味ではありません。 **詳細情報** を選び、次に **実行** を選んでください。
+
+### スタート メニューに追加
+
+PowerShell に次を貼り付けます。
+
+```powershell
+irm https://raw.githubusercontent.com/23f3003492/splitcast/main/install.ps1 | iex
+```
+
+### 更新 · アンインストール
+
+| | 更新 | アンインストール |
+|---|---|---|
+| **winget** | `winget upgrade Splitcast.Splitcast` | `winget uninstall Splitcast.Splitcast` |
+
+## 3 ステップで始める
+
+1. Splitcast を **開きます**。
+2. 一緒に聞く人を全員 **チェック** します。
+3. **Share** を押します。
 
 ## 対応する機器
 

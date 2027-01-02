@@ -30,15 +30,45 @@ tutti e otto.
 - 🔒 **Privato.** Gratis, senza account e funziona offline.
 - ⌨️ **Per tutti.** Si usa da tastiera e parla con gli screen reader.
 
-## Inizia in tre passi
+## Installazione
 
-1. **[Scarica Splitcast](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe)** e aprilo. Non c'è nulla da installare.
-2. **Spunta** tutti quelli che devono ascoltare.
-3. Premi **Share**.
+Scegli il metodo che preferisci. L'app è la stessa e nessuno richiede i permessi di amministratore.
+
+### winget
+
+```powershell
+winget install Splitcast.Splitcast
+```
+
+Poi apri un nuovo terminale e scrivi `splitcast`.
+
+### Download diretto
+
+**[Scarica Splitcast](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe)** e aprilo. Non c'è nulla da installare.
 
 > [!TIP]
 > Windows potrebbe dire che non riconosce l'app. Succede con ogni programma nuovo senza un certificato a pagamento; non
 > significa che sia stato trovato qualcosa. Scegli **Ulteriori informazioni**, poi **Esegui comunque**.
+
+### Con collegamento nel menu Start
+
+Incolla questo in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/23f3003492/splitcast/main/install.ps1 | iex
+```
+
+### Aggiornare · Disinstallare
+
+| | Aggiornare | Disinstallare |
+|---|---|---|
+| **winget** | `winget upgrade Splitcast.Splitcast` | `winget uninstall Splitcast.Splitcast` |
+
+## Inizia in tre passi
+
+1. **Apri** Splitcast.
+2. **Spunta** tutti quelli che devono ascoltare.
+3. Premi **Share**.
 
 ## Funziona con
 

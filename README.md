@@ -53,31 +53,83 @@ Splitcast plays to both. Or all eight.
 
 <br clear="right">
 
-## Start in three steps
+## Install
 
-1. **[Download Splitcast](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe)** and open it. There's nothing to install.
-2. **Tick** everyone who should listen.
-3. Press **Share**.
+Pick whichever suits you. It's the same app each way, and none of them needs admin rights.
+
+| | Good for | Start menu | To update |
+|---|---|:---:|---|
+| **[winget](#winget)** | One command, built into Windows 11 | – | One command |
+| **[Download](#download)** | Trying it straight away | – | Download it again |
+| **[PowerShell script](#powershell-script)** | Keeping it like a normal app | ✅ | Run it again |
+
+### winget
+
+```powershell
+winget install Splitcast.Splitcast
+```
+
+Then open a new terminal and type `splitcast`. New versions can reach winget a few days after they appear here.
+
+### Download
+
+**[Download splitcast.exe](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe)** and open it. That's the whole app, so keep it anywhere you like. Older versions
+and a zip are on the [releases page](https://github.com/23f3003492/splitcast/releases).
 
 > [!TIP]
 > Windows may say it doesn't recognise the app. It shows this for any new program without a paid certificate; it
 > doesn't mean something was found. Choose **More info**, then **Run anyway**.
 
-<details>
-<summary>Want it in your Start menu?</summary><br>
-
-Paste this into PowerShell. It needs no admin rights, and running it again updates the app.
+### PowerShell script
 
 ```powershell
 irm https://raw.githubusercontent.com/23f3003492/splitcast/main/install.ps1 | iex
 ```
 
-To remove it:
+Downloads the latest version, checks it against its published checksum and adds Splitcast to your Start menu.
+
+<details>
+<summary><b>Update or remove it</b></summary><br>
+
+Close Splitcast first. If you turned on **Open when I sign in**, turn it off before removing the app.
+
+| | Update | Remove |
+|---|---|---|
+| **winget** | `winget upgrade Splitcast.Splitcast` | `winget uninstall Splitcast.Splitcast` |
+| **Download** | Replace the file with the new one | Delete the file |
+| **PowerShell script** | Run the same command again | Run the command below |
 
 ```powershell
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/23f3003492/splitcast/main/install.ps1))) -Uninstall
 ```
+
+The script also removes your settings. The other two leave them in `%APPDATA%\Splitcast`, which you can delete.
 </details>
+
+<details>
+<summary><b>Check your download, or build it yourself</b></summary><br>
+
+Every release lists its checksums in `SHA256SUMS.txt`. Compare them with your file:
+
+```powershell
+Get-FileHash splitcast.exe
+```
+
+Releases are built by GitHub from the code in this repository. With the [GitHub CLI](https://cli.github.com) you can
+confirm that yours was:
+
+```powershell
+gh attestation verify splitcast.exe --repo 23f3003492/splitcast
+```
+
+To build it from source, follow the [contributing guide](CONTRIBUTING.md).
+</details>
+
+## Start in three steps
+
+1. **Open** Splitcast.
+2. **Tick** everyone who should listen.
+3. Press **Share**.
 
 ## Works with
 

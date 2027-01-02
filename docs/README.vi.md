@@ -29,15 +29,45 @@ Một laptop, hai người và hai tai nghe. Windows chỉ gửi âm thanh đế
 - 🔒 **Riêng tư.** Miễn phí, không cần tài khoản, dùng được khi không có mạng.
 - ⌨️ **Cho mọi người.** Dùng được bằng bàn phím và hỗ trợ trình đọc màn hình.
 
-## Bắt đầu trong ba bước
+## Cài đặt
 
-1. **[Tải Splitcast](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe)** rồi mở lên. Không cần cài đặt gì.
-2. **Đánh dấu** tất cả những người sẽ nghe.
-3. Nhấn **Share**.
+Chọn cách nào tiện cho bạn. Ứng dụng đều như nhau và không cách nào cần quyền quản trị.
+
+### winget
+
+```powershell
+winget install Splitcast.Splitcast
+```
+
+Sau đó mở một cửa sổ terminal mới và gõ `splitcast`.
+
+### Tải trực tiếp
+
+**[Tải Splitcast](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe)** rồi mở lên. Không cần cài đặt gì.
 
 > [!TIP]
 > Windows có thể báo rằng không nhận ra ứng dụng. Thông báo này hiện với mọi chương trình mới không có chứng chỉ trả phí;
 > nó không có nghĩa là đã phát hiện vấn đề. Chọn **Thông tin thêm**, rồi **Vẫn chạy**.
+
+### Có lối tắt trong menu Start
+
+Dán lệnh này vào PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/23f3003492/splitcast/main/install.ps1 | iex
+```
+
+### Cập nhật · Gỡ cài đặt
+
+| | Cập nhật | Gỡ cài đặt |
+|---|---|---|
+| **winget** | `winget upgrade Splitcast.Splitcast` | `winget uninstall Splitcast.Splitcast` |
+
+## Bắt đầu trong ba bước
+
+1. **Mở** Splitcast.
+2. **Đánh dấu** tất cả những người sẽ nghe.
+3. Nhấn **Share**.
 
 ## Dùng được với
 

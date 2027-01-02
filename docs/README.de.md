@@ -30,15 +30,45 @@ oder an alle acht.
 - 🔒 **Privat.** Kostenlos, ohne Konto und offline nutzbar.
 - ⌨️ **Für alle.** Lässt sich per Tastatur bedienen und spricht mit Screenreadern.
 
-## In drei Schritten loslegen
+## Installation
 
-1. **[Splitcast herunterladen](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe)** und öffnen. Es muss nichts installiert werden.
-2. Alle **anhaken**, die mithören sollen.
-3. Auf **Share** klicken.
+Nimm den Weg, der dir am besten passt. Die App ist immer dieselbe, und Administratorrechte brauchst du nie.
+
+### winget
+
+```powershell
+winget install Splitcast.Splitcast
+```
+
+Öffne danach ein neues Terminal und gib `splitcast` ein.
+
+### Direkter Download
+
+**[Splitcast herunterladen](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe)** und öffnen. Es muss nichts installiert werden.
 
 > [!TIP]
 > Windows meldet vielleicht, dass es die App nicht kennt. Das passiert bei jedem neuen Programm ohne bezahltes Zertifikat
 > und heißt nicht, dass etwas gefunden wurde. Wähle **Weitere Informationen** und dann **Trotzdem ausführen**.
+
+### Mit Eintrag im Startmenü
+
+Füge das in PowerShell ein:
+
+```powershell
+irm https://raw.githubusercontent.com/23f3003492/splitcast/main/install.ps1 | iex
+```
+
+### Aktualisieren · Deinstallieren
+
+| | Aktualisieren | Deinstallieren |
+|---|---|---|
+| **winget** | `winget upgrade Splitcast.Splitcast` | `winget uninstall Splitcast.Splitcast` |
+
+## In drei Schritten loslegen
+
+1. Splitcast **öffnen**.
+2. Alle **anhaken**, die mithören sollen.
+3. Auf **Share** klicken.
 
 ## Funktioniert mit
 

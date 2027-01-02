@@ -29,15 +29,45 @@
 - 🔒 **保护隐私。** 免费、无需账号、离线可用。
 - ⌨️ **人人可用。** 可用键盘操作，并支持屏幕阅读器。
 
-## 三步开始
+## 安装
 
-1. **[下载 Splitcast](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe)** 并打开，无需安装。
-2. **勾选**所有要一起听的设备。
-3. 点击 **Share**。
+选择适合你的方式即可。应用完全相同，都不需要管理员权限。
+
+### winget
+
+```powershell
+winget install Splitcast.Splitcast
+```
+
+然后打开一个新的终端窗口，输入 `splitcast`。
+
+### 直接下载
+
+**[下载 Splitcast](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe)** 并打开，无需安装。
 
 > [!TIP]
 > Windows 可能会提示无法识别此应用。任何没有付费证书的新程序都会出现这个提示，并不代表发现了问题。请选择
 > **更多信息**，然后选择**仍要运行**。
+
+### 添加到“开始”菜单
+
+将以下命令粘贴到 PowerShell：
+
+```powershell
+irm https://raw.githubusercontent.com/23f3003492/splitcast/main/install.ps1 | iex
+```
+
+### 更新 · 卸载
+
+| | 更新 | 卸载 |
+|---|---|---|
+| **winget** | `winget upgrade Splitcast.Splitcast` | `winget uninstall Splitcast.Splitcast` |
+
+## 三步开始
+
+1. **打开** Splitcast。
+2. **勾选**所有要一起听的设备。
+3. 点击 **Share**。
 
 ## 支持的设备
 

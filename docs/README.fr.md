@@ -30,15 +30,45 @@ ou aux huit.
 - 🔒 **Privé.** Gratuit, sans compte, et fonctionne hors ligne.
 - ⌨️ **Pour tout le monde.** S'utilise au clavier et parle aux lecteurs d'écran.
 
-## Trois étapes pour commencer
+## Installation
 
-1. **[Téléchargez Splitcast](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe)** et ouvrez-le. Il n'y a rien à installer.
-2. **Cochez** toutes les personnes qui écoutent.
-3. Appuyez sur **Share**.
+Choisissez la méthode qui vous convient. L'application est la même, et aucune ne demande de droits d'administrateur.
+
+### winget
+
+```powershell
+winget install Splitcast.Splitcast
+```
+
+Ouvrez ensuite un nouveau terminal et tapez `splitcast`.
+
+### Téléchargement direct
+
+**[Téléchargez Splitcast](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe)** et ouvrez-le. Il n'y a rien à installer.
 
 > [!TIP]
 > Windows peut dire qu'il ne reconnaît pas l'application. Il l'affiche pour tout nouveau programme sans certificat payant ;
 > cela ne veut pas dire qu'un problème a été trouvé. Choisissez **Informations complémentaires**, puis **Exécuter quand même**.
+
+### Avec un raccourci dans le menu Démarrer
+
+Collez ceci dans PowerShell :
+
+```powershell
+irm https://raw.githubusercontent.com/23f3003492/splitcast/main/install.ps1 | iex
+```
+
+### Mettre à jour · Désinstaller
+
+| | Mettre à jour | Désinstaller |
+|---|---|---|
+| **winget** | `winget upgrade Splitcast.Splitcast` | `winget uninstall Splitcast.Splitcast` |
+
+## Trois étapes pour commencer
+
+1. **Ouvrez** Splitcast.
+2. **Cochez** toutes les personnes qui écoutent.
+3. Appuyez sur **Share**.
 
 ## Compatible avec
 

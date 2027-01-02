@@ -30,15 +30,45 @@ atau bahkan ke delapan.
 - 🔒 **Privat.** Gratis, tanpa akun, dan bisa dipakai offline.
 - ⌨️ **Untuk semua orang.** Bisa dipakai dengan keyboard dan berbicara lewat pembaca layar.
 
-## Mulai dalam tiga langkah
+## Instalasi
 
-1. **[Unduh Splitcast](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe)** lalu buka. Tidak ada yang perlu diinstal.
-2. **Centang** semua yang ingin mendengarkan.
-3. Tekan **Share**.
+Pilih cara yang paling cocok. Aplikasinya sama, dan semuanya tidak perlu izin admin.
+
+### winget
+
+```powershell
+winget install Splitcast.Splitcast
+```
+
+Lalu buka terminal baru dan ketik `splitcast`.
+
+### Unduh langsung
+
+**[Unduh Splitcast](https://github.com/23f3003492/splitcast/releases/latest/download/splitcast.exe)** lalu buka. Tidak ada yang perlu diinstal.
 
 > [!TIP]
 > Windows mungkin mengatakan tidak mengenali aplikasi ini. Pesan itu muncul untuk setiap program baru tanpa sertifikat
 > berbayar, dan bukan berarti ada masalah yang ditemukan. Pilih **Info selengkapnya**, lalu **Tetap jalankan**.
+
+### Dengan pintasan di menu Start
+
+Tempel ini di PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/23f3003492/splitcast/main/install.ps1 | iex
+```
+
+### Perbarui · Hapus
+
+| | Perbarui | Hapus |
+|---|---|---|
+| **winget** | `winget upgrade Splitcast.Splitcast` | `winget uninstall Splitcast.Splitcast` |
+
+## Mulai dalam tiga langkah
+
+1. **Buka** Splitcast.
+2. **Centang** semua yang ingin mendengarkan.
+3. Tekan **Share**.
 
 ## Bisa dipakai dengan
 
