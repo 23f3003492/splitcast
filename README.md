@@ -136,7 +136,7 @@ Move closer, use fewer, or add a USB Bluetooth adapter.
 There's more in the [troubleshooting guide](docs/troubleshooting.md). If that doesn't help,
 [open an issue](https://github.com/23f3003492/splitcast/issues/new/choose).
 
-## Why not just use…
+## Alternatives
 
 | | **Splitcast** | Windows 11 Shared Audio | WaveSync 1.1.1 | Voicemeeter |
 |---|:---:|:---:|:---:|:---:|
