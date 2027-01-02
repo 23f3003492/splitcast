@@ -91,24 +91,14 @@ Quit Splitcast first.
 The script also deletes your settings. With the other two they stay in `%APPDATA%\Splitcast`. Turn off **Open when I
 sign in** before uninstalling those, or the startup entry is left behind.
 
-<details>
-<summary><b>Check your download, or build it yourself</b></summary><br>
+### Verifying a release
 
-Every release lists its checksums in `SHA256SUMS.txt`. Compare them with your file:
-
-```powershell
-Get-FileHash splitcast.exe
-```
-
-Releases are built by GitHub from the code in this repository. With the [GitHub CLI](https://cli.github.com) you can
-confirm that yours was:
+Each release includes a `SHA256SUMS.txt`. The files are built by GitHub Actions and attested, so you can check where
+they came from with the [GitHub CLI](https://cli.github.com):
 
 ```powershell
 gh attestation verify splitcast.exe --repo 23f3003492/splitcast
 ```
-
-To build it from source, follow the [contributing guide](CONTRIBUTING.md).
-</details>
 
 ## Start in three steps
 
