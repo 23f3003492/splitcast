@@ -146,7 +146,7 @@ There's more in the [troubleshooting guide](docs/troubleshooting.md). If that do
 | Ready without a restart | ✅ | ✅ | ✅ | ❌ [needs one][manual] |
 | Download | **266 KB** | Built in | 51 MB | 44 MB |
 
-<sub>Something out of date? Please open an issue.</sub>
+<sub>If any of this is out of date, open an issue or a pull request.</sub>
 
 [le]: https://www.techrepublic.com/article/news-windows-11-two-bluetooth-headphones/
 [banana]: https://www.vb-audio.com/Voicemeeter/banana.htm
