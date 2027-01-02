@@ -152,12 +152,23 @@ There's more in the [troubleshooting guide](docs/troubleshooting.md). If that do
 [banana]: https://www.vb-audio.com/Voicemeeter/banana.htm
 [manual]: https://vb-audio.com/Voicemeeter/VoicemeeterBanana_UserManual.pdf
 
-## For the curious
+## Building
 
-Splitcast is written in [Blood](https://github.com/anomalyco/blood) and talks straight to Windows, which is why it's so
-small. **[See how it works](docs/how-it-works.md)**, [build it yourself](CONTRIBUTING.md), or
-[read what's new](CHANGELOG.md).
+You need Blood 0.0.28, LLVM 16 or later and the Visual Studio C++ build tools. Then:
 
-Ideas and pull requests are welcome. If Splitcast saved your film night, a ⭐ helps others find it.
+```powershell
+.\build.ps1 -Test
+```
 
-<sub>[MIT licence](LICENSE). Free to use, change and share.</sub>
+[CONTRIBUTING.md](CONTRIBUTING.md) has the details.
+
+## How it works
+
+Splitcast is written in [Blood](https://github.com/anomalyco/blood) and calls the Windows audio APIs directly. Every
+sound device runs on a slightly different clock, so it speeds each one up or slows it down by up to 0.2% to stop them
+drifting apart. [docs/how-it-works.md](docs/how-it-works.md) goes into more depth, and changes are listed in the
+[changelog](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE)
