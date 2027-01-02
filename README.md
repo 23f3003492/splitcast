@@ -106,24 +106,17 @@ gh attestation verify splitcast.exe --repo 23f3003492/splitcast
 2. Open Splitcast and tick the devices you want.
 3. Press **Share**.
 
-## Works with
+## Compatibility
 
-**If Windows can play sound through it, Splitcast can share to it.**
+64-bit Windows 11, or Windows 10 version 1607 and later. It should also run on Windows 11 on ARM through emulation, but
+that's untested.
 
-| | |
-|---|---|
-| 🎧 **Bluetooth** | Earbuds, headphones, neckbands, speakers and older mono headsets |
-| 🔌 **Wired** | Headphones and speakers your PC lists as their own output |
-| 🎮 **USB** | Headsets, sound cards and wireless dongles |
-| 📺 **Screens** | TVs and monitors over HDMI or DisplayPort |
-| 🎛️ **Sound enhancers** | FxSound and similar. Splitcast finds the headphones behind them |
+Anything Windows lists as its own sound output should work, including HDMI and DisplayPort screens. If the default
+output is an enhancer like FxSound, Splitcast looks for the real headphones behind it.
 
-**Windows 11, and Windows 10 from version 1607**, 64-bit. Windows 11 on ARM should run it through its built-in
-emulation.
-
-We've tested Bluetooth earbuds, built-in speakers and FxSound on Windows 11. Got something else?
-**[Tell us how it works](https://github.com/23f3003492/splitcast/issues/new?template=device.yml)**. It takes a minute and
-helps everyone with the same device.
+So far it has been tested on Windows 11 with Bluetooth earbuds, built-in speakers and FxSound. If you try it with
+something else, [please report how it went](https://github.com/23f3003492/splitcast/issues/new?template=device.yml),
+working or not.
 
 ## Something not right?
 
