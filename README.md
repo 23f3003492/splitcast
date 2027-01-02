@@ -20,12 +20,12 @@
 
 <br>
 
-## 266 KB. That's all of it.
+## Size
 
 <img src="docs/size.svg" width="640" alt="Download size: Splitcast 266 KB, Voicemeeter 44 MB, WaveSync 51 MB">
 
-One file. No installer, no driver, no restart, no account, and nothing else to download. When it's idle it uses no
-processor time. Every update is checked automatically and **can't be released if it grows past 275 KB**.
+The whole app is one 266 KB exe. There's no installer, driver or runtime to go with it. CI fails the build if it goes
+over 275 KB.
 
 <sub>Published download sizes, checked 1 January 2027.</sub>
 
